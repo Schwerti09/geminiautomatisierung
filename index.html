@@ -1,29 +1,34 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SHK Angebots- & Materiallisten-Generator</title>
+  <title>SHK AI Co-Pilot – Vom Sprachbefehl bis zur Baustellenplanung</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <script>
     tailwind.config = {
+      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
             sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
           },
           colors: {
             shk: {
-              blue: '#0F4C81',
-              blueDark: '#0A355C',
-              blueLight: '#EBF3FA',
-              orange: '#EA580C',
-              orangeHover: '#C2410C',
-              slate: '#1E293B',
+              bg: '#0B1120',
+              surface: '#111827',
+              card: '#162033',
+              border: '#24324D',
+              blue: '#0EA5E9',
+              blueDeep: '#0F4C81',
+              orange: '#F97316',
+              orangeHover: '#EA580C',
+              emerald: '#10B981',
             }
           }
         }
@@ -33,39 +38,71 @@
   <style>
     body {
       font-family: 'Inter', sans-serif;
-      background-color: #F1F5F9;
-      color: #0F172A;
+      background-color: #0B1120;
+      color: #F8FAFC;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(14, 165, 233, 0.12) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(249, 115, 22, 0.10) 0px, transparent 45%);
     }
+
+    .glass-panel {
+      background: rgba(22, 32, 51, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 78, 117, 0.45);
+    }
+
+    .glass-input {
+      background: rgba(11, 17, 32, 0.75);
+      border: 1px solid rgba(56, 78, 117, 0.6);
+      color: #F8FAFC;
+    }
+
+    .glass-input:focus {
+      outline: none;
+      border-color: #0EA5E9;
+      box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.18);
+    }
+
+    /* Voice Pulse Ring Animation */
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); }
+      70% { transform: scale(1.03); box-shadow: 0 0 0 16px rgba(239, 68, 68, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .voice-recording {
+      animation: pulseRing 1.6s infinite;
+    }
+
+    /* Soundwave Bars */
+    @keyframes eqBar {
+      0%, 100% { height: 6px; }
+      50% { height: 22px; }
+    }
+    .eq-bar {
+      animation: eqBar 0.7s ease-in-out infinite;
+    }
+    .eq-bar:nth-child(2) { animation-delay: 0.15s; }
+    .eq-bar:nth-child(3) { animation-delay: 0.30s; }
+    .eq-bar:nth-child(4) { animation-delay: 0.45s; }
+    .eq-bar:nth-child(5) { animation-delay: 0.20s; }
 
     /* Custom Scrollbar */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #F1F5F9;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #CBD5E1;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #94A3B8;
-    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0B1120; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
 
-    /* Clean Print Styles for Offer PDF Export */
+    /* Clean Print Styles for DIN-A4 Offer PDF Export */
     @media print {
       body {
         background: #FFFFFF !important;
+        background-image: none !important;
         color: #000000 !important;
         font-size: 11pt;
       }
-      .no-print {
-        display: none !important;
-      }
-      .print-only {
-        display: block !important;
-      }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
       .print-container {
         box-shadow: none !important;
         border: none !important;
@@ -73,397 +110,595 @@
         margin: 0 !important;
         width: 100% !important;
         max-width: 100% !important;
+        background: #FFFFFF !important;
+        color: #000000 !important;
       }
-      table {
-        page-break-inside: auto;
-      }
-      tr {
-        page-break-inside: avoid;
-        page-break-after: auto;
-      }
+      table { page-break-inside: auto; }
+      tr { page-break-inside: avoid; page-break-after: auto; }
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col selection:bg-sky-500 selection:text-white">
 
-  <!-- Toast / Message Box (ersetzt alert()) -->
+  <!-- Toast / Notification Container -->
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
 
-  <!-- Top Navigation & Betriebs-Einstellungen -->
-  <header class="bg-shk-slate text-white shadow-md sticky top-0 z-30 no-print">
-    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+  <!-- Top Navigation & Command Bar -->
+  <header class="glass-panel border-b border-slate-700/60 sticky top-0 z-30 no-print">
+    <div class="max-w-[1640px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-shk-blue flex items-center justify-center border border-blue-400/30 shadow-inner">
-          <i data-lucide="flame" class="w-6 h-6 text-shk-orange"></i>
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-700 flex items-center justify-center shadow-lg shadow-sky-500/20 border border-sky-400/30">
+          <i data-lucide="flame" class="w-6 h-6 text-orange-400"></i>
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="text-base sm:text-lg font-bold tracking-tight">SHK Kalkulations- & Angebots-Assistent</h1>
-            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-shk-orange/20 text-orange-300 border border-orange-500/30">
-              KI-Workflow
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">SHK AI Co-Pilot</h1>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-500/20 text-orange-300 border border-orange-500/40">
+              <span class="w-1.5 h-1.5 rounded-full bg-orange-400 animate-ping"></span>
+              Voice-to-Job Engine
             </span>
           </div>
-          <p class="text-xs text-slate-300">Vom Ortstermin-Stichpunkt zum fertigen Angebot &amp; Großhandels-Warenkorb</p>
+          <p class="text-xs text-slate-400">Sprachnotiz &rarr; Angebot &rarr; Auto-Mail &rarr; Statistik &rarr; Werkzeug- &amp; Einsatzplanung</p>
         </div>
       </div>
 
       <div class="flex items-center gap-2 sm:gap-3">
-        <button id="toggleSettingsBtn" onclick="toggleSettingsPanel()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-medium transition">
-          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-shk-orange"></i>
-          <span>Stundensätze &amp; Kalkulation</span>
-          <i id="settingsChevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform"></i>
+        <!-- Quick Pipeline Counter -->
+        <button type="button" onclick="switchTab('stats')" class="hidden md:flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold transition">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>Quote: <strong id="headerWinRate">67%</strong></span>
+          <span class="text-emerald-500/50">|</span>
+          <span>Aktiv: <strong id="headerActiveCount">3</strong></span>
+        </button>
+
+        <button type="button" onclick="toggleSettingsPanel()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-xs sm:text-sm font-semibold text-slate-200 border border-slate-600/70 transition">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-sky-400"></i>
+          <span class="hidden sm:inline">Betrieb &amp; Automation</span>
+          <i data-lucide="chevron-down" id="settingsChevron" class="w-4 h-4 transition-transform"></i>
+        </button>
+
+        <button type="button" onclick="openApprovalModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white text-xs sm:text-sm font-bold shadow-lg shadow-orange-500/25 transition">
+          <i data-lucide="send" class="w-4 h-4"></i>
+          <span>Freigeben &amp; Senden</span>
         </button>
       </div>
     </div>
 
-    <!-- Einklappbare Betriebs-Einstellungen -->
-    <div id="settingsPanel" class="bg-slate-900 border-t border-slate-700/80 transition-all">
-      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-4">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 items-end">
-          <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1">Stundensatz Monteur (Netto)</label>
-            <div class="relative">
-              <input type="number" id="rateMonteur" value="68.00" step="0.50" min="0" onchange="recalculateAll()" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-shk-orange pr-8" />
-              <span class="absolute right-3 top-2 text-slate-400 text-sm">€</span>
-            </div>
+    <!-- Collapsible Settings & Webhook Panel -->
+    <div id="settingsPanel" class="hidden bg-slate-900/95 border-t border-slate-700/70 px-4 sm:px-6 py-4">
+      <div class="max-w-[1640px] mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">Meisterbetrieb (Absender)</label>
+          <input type="text" id="companyName" value="Meisterbetrieb Haustechnik Norden GmbH" oninput="renderLetterPreview()" class="w-full glass-input rounded-lg px-3 py-1.5 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">Monteur-Stundensatz (€ netto)</label>
+          <input type="number" id="rateMonteur" value="68.00" step="1" min="0" onchange="recalculateAll(true)" class="w-full glass-input rounded-lg px-3 py-1.5 text-sm font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">Helfer / Azubi (€ netto)</label>
+          <input type="number" id="rateHelfer" value="42.00" step="1" min="0" onchange="recalculateAll(true)" class="w-full glass-input rounded-lg px-3 py-1.5 text-sm font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">Materialaufschlag (%)</label>
+          <div class="flex gap-1.5">
+            <input type="number" id="materialMarkup" value="15" step="1" min="0" max="200" class="w-full glass-input rounded-lg px-3 py-1.5 text-sm font-mono" />
+            <button type="button" onclick="applyMarkupToMaterials()" title="Auf alle Materialpositionen anwenden" class="px-2.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-bold whitespace-nowrap transition">
+              Anwenden
+            </button>
           </div>
-
-          <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1">Stundensatz Helfer / Azubi (Netto)</label>
-            <div class="relative">
-              <input type="number" id="rateHelfer" value="42.00" step="0.50" min="0" onchange="recalculateAll()" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-shk-orange pr-8" />
-              <span class="absolute right-3 top-2 text-slate-400 text-sm">€</span>
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1">Materialaufschlag auf EK (%)</label>
-            <div class="relative">
-              <input type="number" id="materialMarkup" value="15" step="1" min="0" max="200" onchange="applyMarkupToMaterials()" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-shk-orange pr-8" />
-              <span class="absolute right-3 top-2 text-slate-400 text-sm">%</span>
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1">Umsatzsteuer (MwSt.)</label>
-            <select id="vatRate" onchange="renderAll()" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-shk-orange">
-              <option value="19" selected>19 % Regelsteuersatz</option>
-              <option value="0">0 % (§ 12 Abs. 3 UStG Solar/PV)</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1">Eigener Betriebsname (für Briefkopf)</label>
-            <input type="text" id="companyName" value="Meisterbetrieb Haustechnik GmbH" oninput="renderLetterPreview()" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-shk-orange" />
-          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">Mehrwertsteuer</label>
+          <select id="vatRate" onchange="updateKPIsAndTotals()" class="w-full glass-input rounded-lg px-3 py-1.5 text-sm">
+            <option value="19" selected>19 % Regelsteuersatz</option>
+            <option value="0">0 % (§ 12 Abs. 3 UStG)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">Auto-Mail Webhook (n8n / Make)</label>
+          <input type="url" id="webhookUrl" placeholder="https://hook.eu2.make.com/..." class="w-full glass-input rounded-lg px-3 py-1.5 text-xs font-mono" />
         </div>
       </div>
     </div>
   </header>
 
-  <!-- Hauptbereich: Split-Layout (Links Eingabe / Rechts Ergebnis-Tabs) -->
-  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1640px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-    <!-- LINKE SPALTE: Auftrags-Eingabe & Presets -->
-    <section class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 flex flex-col gap-5 no-print">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <div class="flex items-center gap-2">
-          <span class="w-7 h-7 rounded-lg bg-shk-blueLight text-shk-blue flex items-center justify-center font-bold text-sm">1</span>
-          <h2 class="font-bold text-slate-800 text-base">Auftragsdaten &amp; Ortstermin</h2>
-        </div>
-        <span class="text-xs text-slate-400 font-medium">Eingabe</span>
-      </div>
+    <!-- LEFT COLUMN (4/12): Hands-Free Voice Input, Customer & Smart Extraction -->
+    <section class="lg:col-span-4 flex flex-col gap-5 no-print">
 
-      <!-- Schnell-Beispiele (Presets) -->
-      <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-          Schnell-Beispiele zum Testen laden:
-        </label>
-        <div class="grid grid-cols-1 gap-2">
-          <button type="button" onclick="loadPreset(0)" class="text-left p-3 rounded-xl border border-slate-200 hover:border-shk-blue hover:bg-shk-blueLight/40 transition group flex items-start gap-2.5">
-            <i data-lucide="flame" class="w-4 h-4 text-shk-orange mt-0.5 shrink-0"></i>
-            <div>
-              <div class="text-xs font-bold text-slate-800 group-hover:text-shk-blue">1. Brennwerttherme &amp; Heizkörper tauschen</div>
-              <div class="text-[11px] text-slate-500 line-clamp-1">Vaillant 22 J. alt, 2x Typ 22 HK im OG, Magnetitfilter, Abnahme</div>
-            </div>
-          </button>
-
-          <button type="button" onclick="loadPreset(1)" class="text-left p-3 rounded-xl border border-slate-200 hover:border-shk-blue hover:bg-shk-blueLight/40 transition group flex items-start gap-2.5">
-            <i data-lucide="droplets" class="w-4 h-4 text-shk-blue mt-0.5 shrink-0"></i>
-            <div>
-              <div class="text-xs font-bold text-slate-800 group-hover:text-shk-blue">2. Badsanierung Teilbereich (WC, Waschtisch)</div>
-              <div class="text-[11px] text-slate-500 line-clamp-1">Spülrandloses Wand-WC, Unterputz-Spülkasten, Waschtisch &amp; Armaturen</div>
-            </div>
-          </button>
-
-          <button type="button" onclick="loadPreset(2)" class="text-left p-3 rounded-xl border border-slate-200 hover:border-shk-blue hover:bg-shk-blueLight/40 transition group flex items-start gap-2.5">
-            <i data-lucide="gauge" class="w-4 h-4 text-emerald-600 mt-0.5 shrink-0"></i>
-            <div>
-              <div class="text-xs font-bold text-slate-800 group-hover:text-shk-blue">3. Fußbodenheizung spülen &amp; hydraulischer Abgleich</div>
-              <div class="text-[11px] text-slate-500 line-clamp-1">12 Heizkreise spülen, VDI 2035 Füllung, Heizkreisverteiler prüfen</div>
-            </div>
-          </button>
-        </div>
-      </div>
-
-      <!-- Kunden- & Objektdaten -->
-      <div class="space-y-3">
-        <div>
-          <label for="customerName" class="block text-xs font-semibold text-slate-700 mb-1">Kunde &amp; Objektadresse</label>
-          <input type="text" id="customerName" value="Familie Weber, Hafenstraße 12, 26506 Norden" oninput="renderLetterPreview()" placeholder="z. B. Familie Weber, Hafenstraße 12" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-shk-blue/20 focus:border-shk-blue" />
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label for="jobNotes" class="block text-xs font-semibold text-slate-700">Kunden-E-Mail oder Ortstermin-Stichpunkte</label>
-            <button type="button" onclick="document.getElementById('jobNotes').value=''" class="text-[11px] text-slate-400 hover:text-slate-600">Leeren</button>
+      <!-- 1. Hands-Free Voice Capture Card -->
+      <div class="glass-panel rounded-2xl p-5 shadow-xl relative overflow-hidden">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-orange-500/20 text-orange-400 border border-orange-500/30 flex items-center justify-center font-bold text-xs">1</span>
+            <h2 class="font-bold text-white text-base">Sprach-Diktat &amp; Ortstermin</h2>
           </div>
-          <textarea id="jobNotes" rows="6" placeholder="Beschreibe kurz den Auftrag, Maße, Hersteller, Besonderheiten vor Ort..." class="w-full rounded-xl border border-slate-300 p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-shk-blue/20 focus:border-shk-blue">Alte Gastherme Vaillant (22 Jahre alt) im HWR gegen neue Brennwerttherme inkl. Abgassystem im Schacht tauschen. 2 Heizkörper im OG durch moderne Kompaktheizkörper Typ 22 (600x1000) ersetzen inkl. voreinstellbarer Thermostatventile. Schlammabscheider und Magnetitfilter im Rücklauf einbauen, Anlage nach VDI 2035 befüllen, Altgerät fachgerecht entsorgen und Inbetriebnahme / Einweisung durchführen.</textarea>
+          <span id="voiceStatusBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+            Mikrofon bereit
+          </span>
         </div>
+
+        <!-- Big Voice Button & Soundwave -->
+        <div class="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 mb-4 flex flex-col items-center text-center">
+          <button type="button" id="voiceBtn" onclick="toggleVoiceRecording()" class="w-16 h-16 rounded-full bg-gradient-to-br from-orange-500 to-red-600 hover:from-orange-400 hover:to-red-500 text-white flex items-center justify-center shadow-lg shadow-orange-500/30 transition transform active:scale-95 mb-2.5">
+            <i data-lucide="mic" id="voiceBtnIcon" class="w-7 h-7"></i>
+          </button>
+
+          <div id="soundwaveBox" class="hidden flex items-center justify-center gap-1 h-6 mb-1.5">
+            <span class="eq-bar w-1 bg-red-400 rounded-full"></span>
+            <span class="eq-bar w-1 bg-orange-400 rounded-full"></span>
+            <span class="eq-bar w-1 bg-amber-400 rounded-full"></span>
+            <span class="eq-bar w-1 bg-orange-400 rounded-full"></span>
+            <span class="eq-bar w-1 bg-red-400 rounded-full"></span>
+          </div>
+
+          <p id="voicePromptHint" class="text-xs font-semibold text-slate-200">
+            Tippen &amp; während der Arbeit reinsprechen
+          </p>
+          <p class="text-[11px] text-slate-400 mt-0.5">
+            Erkennt automatisch E-Mail („klammeraﬀe“ / „at“), Material &amp; Stunden
+          </p>
+          <p id="interimTranscript" class="text-xs italic text-sky-300 mt-2 min-h-[18px]"></p>
+        </div>
+
+        <!-- Customer & Auto-Detected E-Mail -->
+        <div class="space-y-3 mb-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Kunde / Bauvorhaben</label>
+            <input type="text" id="customerName" placeholder="z. B. Familie Weber, Hafenstraße 12, 26506 Norden" oninput="detectCustomerEmail(); renderLetterPreview();" class="w-full glass-input rounded-xl px-3.5 py-2 text-sm" />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-semibold text-slate-300">Kunden-E-Mail (Auto-Erkennung)</label>
+              <span id="emailDetectedBadge" class="hidden inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+                <i data-lucide="check-circle-2" class="w-3 h-3"></i>
+                E-Mail erkannt
+              </span>
+            </div>
+            <div class="relative">
+              <input type="email" id="customerEmail" placeholder="kunde@beispiel.de (wird aus Diktat extrahiert)" oninput="updateApprovalReadiness()" class="w-full glass-input rounded-xl pl-9 pr-3.5 py-2 text-sm font-mono" />
+              <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Job Notes Textarea -->
+        <div class="mb-4">
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold text-slate-300">Gesprochene / Getippte Notizen</label>
+            <button type="button" onclick="clearNotes()" class="text-[11px] text-slate-400 hover:text-slate-200 transition">Leeren</button>
+          </div>
+          <textarea id="jobNotes" rows="5" oninput="detectCustomerEmail()" placeholder="Beispiel: Alte Gastherme Vaillant 22 Jahre alt gegen Brennwerttherme tauschen, 2 Heizkörper Typ 22 im OG, Schlammabscheider und VDI 2035. Angebot bitte an weber.norden@web.de schicken." class="w-full glass-input rounded-xl px-3.5 py-2.5 text-sm leading-relaxed"></textarea>
+        </div>
+
+        <!-- Preset Scenarios -->
+        <div class="mb-4">
+          <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Praxis-Szenarien testen (inkl. Mail &amp; Werkzeug):</span>
+          <div class="grid grid-cols-1 gap-1.5">
+            <button type="button" onclick="loadPreset(0)" class="text-left px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-sky-500/15 border border-slate-700 hover:border-sky-500/40 text-xs text-slate-200 transition flex items-center justify-between group">
+              <span class="font-medium truncate">1. Brennwerttherme + 2 Heizkörper (Weber)</span>
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-500 group-hover:text-sky-400 shrink-0"></i>
+            </button>
+            <button type="button" onclick="loadPreset(1)" class="text-left px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-sky-500/15 border border-slate-700 hover:border-sky-500/40 text-xs text-slate-200 transition flex items-center justify-between group">
+              <span class="font-medium truncate">2. Bad-Teilmodernisierung WC &amp; Waschtische</span>
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-500 group-hover:text-sky-400 shrink-0"></i>
+            </button>
+            <button type="button" onclick="loadPreset(2)" class="text-left px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-sky-500/15 border border-slate-700 hover:border-sky-500/40 text-xs text-slate-200 transition flex items-center justify-between group">
+              <span class="font-medium truncate">3. Fußbodenheizung spülen &amp; hydr. Abgleich</span>
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-500 group-hover:text-sky-400 shrink-0"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Primary AI Action Button -->
+        <button type="button" id="generateBtn" onclick="generateOfferWithAI()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-sm shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2 transition cursor-pointer">
+          <i data-lucide="sparkles" class="w-4 h-4 text-orange-300"></i>
+          <span id="generateBtnText">Angebot, Materialliste &amp; Plan erstellen</span>
+        </button>
+        <p id="aiStatusHint" class="text-[11px] text-slate-400 text-center mt-2">
+          Erstellt LV, Großhandelsliste, Anschreiben &amp; Werkzeug-Checkliste.
+        </p>
       </div>
 
-      <!-- Generieren Button -->
-      <div class="pt-1">
-        <button id="generateBtn" type="button" onclick="generateOfferWithAI()" class="w-full py-3.5 px-5 rounded-xl bg-shk-orange hover:bg-shk-orangeHover active:scale-[0.99] text-white font-bold text-sm shadow-md shadow-orange-600/20 transition flex items-center justify-center gap-2.5">
-          <i data-lucide="sparkles" class="w-5 h-5"></i>
-          <span id="generateBtnText">Angebot &amp; Materialliste generieren</span>
-        </button>
-        <p id="aiStatusHint" class="text-[11px] text-slate-500 text-center mt-2">
-          Erstellt automatisch LV-Positionen, Arbeitszeiten, Großhandelsliste (inkl. Kleinmaterial) &amp; Anschreiben.
-        </p>
+      <!-- 2. Live Workflow Status Card -->
+      <div class="glass-panel rounded-2xl p-4 shadow-lg">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            <i data-lucide="git-branch" class="w-4 h-4 text-sky-400"></i>
+            Automations-Pipeline (Aktueller Auftrag)
+          </h3>
+          <span id="currentOfferStatusPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+            Entwurf bereit
+          </span>
+        </div>
+
+        <div class="space-y-2.5 text-xs">
+          <div class="flex items-center justify-between p-2 rounded-lg bg-slate-900/70 border border-slate-800">
+            <span class="flex items-center gap-2 text-slate-300">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+              1. LV &amp; Material kalkuliert
+            </span>
+            <span class="text-emerald-400 font-semibold">Fertig</span>
+          </div>
+
+          <div class="flex items-center justify-between p-2 rounded-lg bg-slate-900/70 border border-slate-800">
+            <span class="flex items-center gap-2 text-slate-300">
+              <i data-lucide="mail-check" id="step2Icon" class="w-4 h-4 text-amber-400"></i>
+              2. Freigabe &amp; Mail-Versand
+            </span>
+            <button type="button" onclick="openApprovalModal()" id="step2Action" class="text-orange-400 hover:text-orange-300 font-bold underline">
+              Jetzt prüfen &rarr;
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between p-2 rounded-lg bg-slate-900/70 border border-slate-800">
+            <span class="flex items-center gap-2 text-slate-300">
+              <i data-lucide="calendar-check" id="step3Icon" class="w-4 h-4 text-slate-500"></i>
+              3. Bestellung, Werkzeug &amp; Kalender
+            </span>
+            <button type="button" onclick="simulateCustomerAcceptance()" id="step3Action" class="text-sky-400 hover:text-sky-300 font-semibold">
+              Zusage simulieren
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- RECHTE SPALTE: Ergebnis-Dashboard mit 3 Tabs -->
-    <section class="lg:col-span-8 flex flex-col gap-4 print-container">
+    <!-- RIGHT COLUMN (8/12): KPIs & 5-Tab Command Center -->
+    <section class="lg:col-span-8 flex flex-col gap-5">
 
-      <!-- KPI-Leiste oben -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 no-print">
-        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm">
-          <div class="text-xs font-medium text-slate-500">Angebotssumme Netto</div>
-          <div id="kpiNetTotal" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">0,00 €</div>
-          <div id="kpiPosCount" class="text-[11px] text-slate-400 mt-0.5">0 Positionen</div>
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 no-print">
+        <div class="glass-panel rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-400 mb-1">
+            <span>Angebotssumme Netto</span>
+            <i data-lucide="euro" class="w-4 h-4 text-sky-400"></i>
+          </div>
+          <div id="kpiNetTotal" class="text-xl sm:text-2xl font-extrabold text-white font-mono">0,00 €</div>
+          <div id="kpiPosCount" class="text-[11px] text-slate-400 mt-1">0 Positionen</div>
         </div>
 
-        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm">
-          <div class="text-xs font-medium text-slate-500">Gesamtsumme Brutto</div>
-          <div id="kpiGrossTotal" class="text-lg sm:text-xl font-extrabold text-shk-blue mt-1">0,00 €</div>
-          <div id="kpiVatLabel" class="text-[11px] text-slate-400 mt-0.5">inkl. 19 % MwSt.</div>
+        <div class="glass-panel rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-400 mb-1">
+            <span>Gesamtsumme Brutto</span>
+            <i data-lucide="receipt" class="w-4 h-4 text-orange-400"></i>
+          </div>
+          <div id="kpiGrossTotal" class="text-xl sm:text-2xl font-extrabold text-orange-400 font-mono">0,00 €</div>
+          <div id="kpiVatLabel" class="text-[11px] text-slate-400 mt-1">inkl. 19 % MwSt.</div>
         </div>
 
-        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm">
-          <div class="text-xs font-medium text-slate-500">Lohnanteil / Stunden</div>
-          <div id="kpiLaborTotal" class="text-lg sm:text-xl font-extrabold text-slate-800 mt-1">0,00 €</div>
-          <div id="kpiHoursLabel" class="text-[11px] text-slate-400 mt-0.5">0,0 Std. kalkuliert</div>
+        <div class="glass-panel rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-400 mb-1">
+            <span>Lohnanteil &amp; Stunden</span>
+            <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
+          </div>
+          <div id="kpiLaborTotal" class="text-xl sm:text-2xl font-extrabold text-white font-mono">0,00 €</div>
+          <div id="kpiHoursLabel" class="text-[11px] text-slate-400 mt-1">0,0 Std. kalkuliert</div>
         </div>
 
-        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm">
-          <div class="text-xs font-medium text-slate-500">Gesch. Rohmarge / DB</div>
-          <div id="kpiMarginTotal" class="text-lg sm:text-xl font-extrabold text-emerald-600 mt-1">0,00 €</div>
-          <div id="kpiMarginPercent" class="text-[11px] text-emerald-700/80 font-medium mt-0.5">0 % Marge</div>
+        <div class="glass-panel rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-400 mb-1">
+            <span>Rohertrag / Marge</span>
+            <i data-lucide="trending-up" class="w-4 h-4 text-emerald-400"></i>
+          </div>
+          <div id="kpiMarginTotal" class="text-xl sm:text-2xl font-extrabold text-emerald-400 font-mono">0,00 €</div>
+          <div id="kpiMarginPercent" class="text-[11px] text-emerald-400/80 font-semibold mt-1">ca. 0 % Deckungsbeitrag</div>
         </div>
       </div>
 
-      <!-- Tab-Navigation -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden print-container">
-        <div class="border-b border-slate-200 bg-slate-50/80 px-3 sm:px-5 pt-3 flex flex-wrap gap-1.5 no-print" role="tablist">
-          <button id="tabBtn-offer" onclick="switchTab('offer')" class="tab-btn px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 border-shk-blue text-shk-blue bg-white shadow-sm">
+      <!-- Main Tabbed Panel -->
+      <div class="glass-panel rounded-2xl shadow-xl flex-1 flex flex-col overflow-hidden print-container">
+
+        <!-- Navigation Tabs -->
+        <div class="flex flex-wrap border-b border-slate-700/80 bg-slate-900/60 px-2 pt-2 gap-1 no-print">
+          <button type="button" id="tabBtn-offer" onclick="switchTab('offer')" class="tab-btn active flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-bold rounded-t-xl border-b-2 border-sky-400 text-sky-400 bg-slate-800/80 transition">
             <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-            <span>1. Kalkuliertes Angebot</span>
+            <span>1. Angebot (LV)</span>
           </button>
 
-          <button id="tabBtn-wholesale" onclick="switchTab('wholesale')" class="tab-btn px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-semibold flex items-center gap-2 border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/60">
-            <i data-lucide="truck" class="w-4 h-4"></i>
-            <span>2. Großhandels-Materialliste</span>
-            <span id="wholesaleBadge" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-200 text-slate-700 font-bold">0</span>
+          <button type="button" id="tabBtn-wholesale" onclick="switchTab('wholesale')" class="tab-btn flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-white transition">
+            <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+            <span>2. Großhandel</span>
+            <span id="wholesaleBadge" class="px-1.5 py-0.2 text-[11px] rounded-full bg-orange-500/20 text-orange-300 font-bold">0</span>
           </button>
 
-          <button id="tabBtn-letter" onclick="switchTab('letter')" class="tab-btn px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-semibold flex items-center gap-2 border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/60">
-            <i data-lucide="mail-check" class="w-4 h-4"></i>
-            <span>3. Kunden-Anschreiben &amp; PDF</span>
+          <button type="button" id="tabBtn-planning" onclick="switchTab('planning')" class="tab-btn flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-white transition">
+            <i data-lucide="wrench" class="w-4 h-4"></i>
+            <span>3. Werkzeug &amp; Kalender</span>
+            <span id="toolsBadge" class="px-1.5 py-0.2 text-[11px] rounded-full bg-sky-500/20 text-sky-300 font-bold">0</span>
+          </button>
+
+          <button type="button" id="tabBtn-stats" onclick="switchTab('stats')" class="tab-btn flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-white transition">
+            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+            <span>4. Statistik &amp; Rücklauf</span>
+          </button>
+
+          <button type="button" id="tabBtn-letter" onclick="switchTab('letter')" class="tab-btn flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-white transition">
+            <i data-lucide="file-text" class="w-4 h-4"></i>
+            <span>5. PDF &amp; Anschreiben</span>
           </button>
         </div>
 
-        <!-- TAB 1: KALKULIERTES ANGEBOT (EDITIERBAR) -->
-        <div id="tabPanel-offer" class="p-4 sm:p-6">
-          <div class="flex flex-wrap items-center justify-between gap-3 mb-4 no-print">
+        <!-- TAB 1: KALKULIERTES ANGEBOT (LV) -->
+        <div id="tabPanel-offer" class="p-4 sm:p-6 flex-1 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4 no-print">
             <div>
-              <h3 class="font-bold text-slate-800 text-base">Leistungsverzeichnis &amp; Kalkulation</h3>
-              <p class="text-xs text-slate-500">Alle Mengen, Texte und Einzelpreise lassen sich direkt in der Tabelle anklicken und anpassen.</p>
+              <h3 class="font-bold text-white text-base">Leistungsverzeichnis &amp; Kalkulation</h3>
+              <p class="text-xs text-slate-400">Alle Mengen, Texte und Einzelpreise sind direkt editierbar.</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="addOfferRow('Material')" class="px-3 py-2 rounded-xl bg-shk-blueLight hover:bg-blue-100 text-shk-blue text-xs font-bold flex items-center gap-1.5 transition">
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="addOfferRow('Material')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-bold transition">
                 <i data-lucide="plus" class="w-3.5 h-3.5"></i> Material
               </button>
-              <button type="button" onclick="addOfferRow('Lohn')" class="px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-shk-orange text-xs font-bold flex items-center gap-1.5 transition">
-                <i data-lucide="clock" class="w-3.5 h-3.5"></i> Arbeitszeit
+              <button type="button" onclick="addOfferRow('Lohn')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-orange-500/15 hover:bg-orange-500/25 text-orange-300 border border-orange-500/30 text-xs font-bold transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Lohn
               </button>
-              <button type="button" onclick="addOfferRow('Pauschale')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition">
-                <i data-lucide="package" class="w-3.5 h-3.5"></i> Pauschale
+              <button type="button" onclick="addOfferRow('Pauschale')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-bold transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Pauschale
               </button>
             </div>
           </div>
 
-          <div class="overflow-x-auto rounded-xl border border-slate-200">
-            <table class="w-full text-left border-collapse min-w-[760px]">
+          <div class="overflow-x-auto border border-slate-700/80 rounded-xl bg-slate-900/50">
+            <table class="w-full text-left border-collapse">
               <thead>
-                <tr class="bg-slate-100/90 text-slate-600 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                <tr class="bg-slate-900/90 border-b border-slate-700 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   <th class="py-3 px-3 w-12">Pos.</th>
-                  <th class="py-3 px-3">Leistungsbeschreibung</th>
-                  <th class="py-3 px-3 w-28">Kategorie</th>
+                  <th class="py-3 px-3 min-w-[240px]">Leistungsbeschreibung</th>
+                  <th class="py-3 px-3 w-28">Typ</th>
                   <th class="py-3 px-3 w-20 text-right">Menge</th>
-                  <th class="py-3 px-3 w-20">Einheit</th>
-                  <th class="py-3 px-3 w-28 text-right">EP Netto (€)</th>
-                  <th class="py-3 px-3 w-28 text-right">GP Netto (€)</th>
+                  <th class="py-3 px-3 w-20">Einh.</th>
+                  <th class="py-3 px-3 w-28 text-right">EP (€)</th>
+                  <th class="py-3 px-3 w-28 text-right">GP (€)</th>
                   <th class="py-3 px-2 w-10 text-center no-print"></th>
                 </tr>
               </thead>
-              <tbody id="offerTableBody" class="divide-y divide-slate-200 text-sm">
-                <!-- Dynamische Zeilen -->
-              </tbody>
+              <tbody id="offerTableBody" class="divide-y divide-slate-800 text-sm"></tbody>
             </table>
           </div>
 
-          <!-- Summenblock -->
-          <div class="mt-5 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
-            <div class="text-xs text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 max-w-md no-print">
-              <div class="font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
-                <i data-lucide="info" class="w-4 h-4 text-shk-blue"></i> Kalkulations-Hinweis
-              </div>
-              Material-VK beinhaltet automatisch den eingestellten Aufschlag (<span id="hintMarkup">15</span> %) auf den Großhandels-EK. Lohnpositionen nutzen Ihre hinterlegten Stundensätze.
+          <!-- Totals Footer -->
+          <div class="mt-5 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 pt-4 border-t border-slate-700/70">
+            <div class="text-xs text-slate-400 max-w-md space-y-1">
+              <p><strong class="text-slate-200">Kalkulations-Basis:</strong> Materialaufschlag <span id="hintMarkup">15</span> % auf Einkaufspreis.</p>
+              <p>Nach Freigabe wird das Angebot automatisch per E-Mail an den Kunden gesendet und im Statistik-Cockpit erfasst.</p>
             </div>
-
-            <div class="w-full sm:w-80 bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2 text-sm">
-              <div class="flex justify-between text-slate-600">
+            <div class="w-full sm:w-80 bg-slate-900/80 rounded-xl p-4 border border-slate-700/80 space-y-1.5 text-sm">
+              <div class="flex justify-between text-slate-300">
                 <span>Zwischensumme Netto:</span>
-                <span id="sumNet" class="font-semibold text-slate-900">0,00 €</span>
+                <span id="sumNet" class="font-semibold font-mono">0,00 €</span>
               </div>
-              <div class="flex justify-between text-slate-600">
+              <div class="flex justify-between text-slate-400 text-xs">
                 <span id="sumVatText">zzgl. 19 % MwSt.:</span>
-                <span id="sumVat" class="font-semibold text-slate-900">0,00 €</span>
+                <span id="sumVat" class="font-mono">0,00 €</span>
               </div>
-              <div class="border-t border-slate-300 pt-2 flex justify-between text-base font-extrabold text-shk-blue">
-                <span>Gesamtsumme Brutto:</span>
-                <span id="sumGross">0,00 €</span>
+              <div class="flex justify-between text-base font-extrabold text-white pt-2 border-t border-slate-700">
+                <span>Angebotssumme Brutto:</span>
+                <span id="sumGross" class="text-orange-400 font-mono">0,00 €</span>
               </div>
             </div>
           </div>
         </div>
 
         <!-- TAB 2: GROSSHANDELS-MATERIALLISTE -->
-        <div id="tabPanel-wholesale" class="p-4 sm:p-6 hidden">
+        <div id="tabPanel-wholesale" class="hidden p-4 sm:p-6 flex-1 flex flex-col">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
-              <h3 class="font-bold text-slate-800 text-base">Großhandels-Bestellliste (GC-Gruppe / Richter+Frenzel / Cordes &amp; Graefe)</h3>
-              <p class="text-xs text-slate-500">Inklusive automatisch ergänztem Klein-, Dichtungs- und Befestigungsmaterial für den Sprinter.</p>
+              <h3 class="font-bold text-white text-base">Großhandels-Bestellliste &amp; Sprinter-Check</h3>
+              <p class="text-xs text-slate-400">Hake Artikel ab, die bereits im Lager/Sprinter liegen. Der Rest ist bereit für die Bestellung.</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="addWholesaleRow()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Artikel ergänzen
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="addWholesaleRow()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-bold transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Artikel
               </button>
-              <button type="button" onclick="copyWholesaleList()" class="px-3.5 py-2 rounded-xl bg-shk-blue hover:bg-shk-blueDark text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm">
-                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Bestellliste kopieren
+              <button type="button" onclick="copyWholesaleList()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-bold transition">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Kopieren
               </button>
-              <button type="button" onclick="downloadWholesaleCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm">
+              <button type="button" onclick="downloadWholesaleCSV()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV-Export
               </button>
             </div>
           </div>
 
-          <!-- Fortschrittsbalken Lager/Sprinter-Check -->
-          <div class="mb-4 bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-2 text-xs text-slate-700">
-              <i data-lucide="check-square" class="w-4 h-4 text-shk-blue"></i>
-              <span>Haken Sie Artikel ab, die bereits im Lager oder auf dem Sprinter liegen – beim Export werden nur offene Bestellmengen ausgegeben.</span>
-            </div>
-            <span id="wholesaleStats" class="text-xs font-bold text-shk-blue bg-shk-blueLight px-2.5 py-1 rounded-lg">0 / 0 erledigt</span>
-          </div>
+          <div id="wholesaleContainer" class="space-y-4"></div>
 
-          <div id="wholesaleContainer" class="space-y-5">
-            <!-- Gruppierte Materialliste -->
+          <div class="mt-5 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between text-xs text-amber-200">
+            <span class="flex items-center gap-2">
+              <i data-lucide="package-check" class="w-4 h-4 text-amber-400 shrink-0"></i>
+              <span>Tipp: Bei Angebotsannahme durch den Kunden wird diese Liste automatisch als Bestellauftrag markiert.</span>
+            </span>
+            <span id="wholesaleStats" class="font-bold whitespace-nowrap ml-2 font-mono">0 / 0 erledigt</span>
           </div>
         </div>
 
-        <!-- TAB 3: KUNDEN-ANSCHREIBEN & DRUCKANSICHT -->
-        <div id="tabPanel-letter" class="p-4 sm:p-6 hidden">
+        <!-- TAB 3: WERKZEUG-, GERÄTE- & MITARBEITER-KALENDERPLANUNG -->
+        <div id="tabPanel-planning" class="hidden p-4 sm:p-6 flex-1 flex flex-col gap-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-white text-base">Baustellen-Vorbereitung: Geräte, Team &amp; Kalender</h3>
+              <p class="text-xs text-slate-400">Automatisch aus dem Auftrag abgeleitete Werkzeugliste und Einsatzplanung für dein Team.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="downloadICSFile()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-lg shadow-sky-500/20 transition">
+                <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                <span>Kalender-Termin (.ics)</span>
+              </button>
+              <button type="button" onclick="openGoogleCalendar()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-bold transition">
+                <i data-lucide="external-link" class="w-3.5 h-3.5 text-orange-400"></i>
+                <span>Google Kalender</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Team & Schedule Grid -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-900/70 border border-slate-700/80 rounded-2xl p-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Verantwortlicher Monteur</label>
+              <select id="assignedMonteur" class="w-full glass-input rounded-xl px-3 py-2 text-sm">
+                <option value="Thomas Becker (Kundendienst & Heizung)">Thomas Becker (KD &amp; Heizung)</option>
+                <option value="Lukas Janssen (Sanitär & Bad)">Lukas Janssen (Sanitär &amp; Bad)</option>
+                <option value="Jan-Hendrik Freesemann (Wärmepumpe)">Jan-Hendrik Freesemann (WP)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Unterstützung / Azubi</label>
+              <select id="assignedHelper" class="w-full glass-input rounded-xl px-3 py-2 text-sm">
+                <option value="Kevin Peters (Azubi 3. Lehrjahr)">Kevin Peters (Azubi 3. LJ)</option>
+                <option value="Kein Helfer erforderlich">Kein Helfer erforderlich</option>
+                <option value="Leon Dirks (Montagehelfer)">Leon Dirks (Montagehelfer)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Geplanter Baustellenstart</label>
+              <input type="datetime-local" id="plannedStartDate" class="w-full glass-input rounded-xl px-3 py-2 text-sm font-mono" />
+            </div>
+          </div>
+
+          <!-- Required Tools & Equipment Checklist -->
+          <div>
+            <div class="flex items-center justify-between mb-2.5">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                <i data-lucide="hammer" class="w-4 h-4 text-orange-400"></i>
+                Benötigte Spezialgeräte &amp; Prüfmittel (Sprinter-Beladung)
+              </h4>
+              <button type="button" onclick="addToolItem()" class="text-xs font-bold text-sky-400 hover:text-sky-300 flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Gerät hinzufügen
+              </button>
+            </div>
+            <div id="toolsListContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: STATISTIK & ANGEBOTS-RÜCKLAUF PIPELINE -->
+        <div id="tabPanel-stats" class="hidden p-4 sm:p-6 flex-1 flex flex-col gap-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-white text-base">Angebots-Statistik &amp; Kunden-Rücklauf</h3>
+              <p class="text-xs text-slate-400">Alle versendeten Angebote und Kundenreaktionen im Überblick. Bei „Zusage“ startet automatisch die Einsatzplanung.</p>
+            </div>
+            <button type="button" onclick="resetDemoPipeline()" class="text-xs text-slate-400 hover:text-slate-200 underline">
+              Demo-Daten zurücksetzen
+            </button>
+          </div>
+
+          <!-- Pipeline KPIs -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-3.5">
+              <div class="text-[11px] font-semibold text-slate-400">Abschlussquote</div>
+              <div id="statWinRate" class="text-xl font-extrabold text-emerald-400 font-mono mt-0.5">67 %</div>
+              <div class="text-[11px] text-slate-500">Branchenschnitt: 42 %</div>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-3.5">
+              <div class="text-[11px] font-semibold text-slate-400">Auftragsvolumen (Gewonnen)</div>
+              <div id="statWonVolume" class="text-xl font-extrabold text-white font-mono mt-0.5">0,00 €</div>
+              <div class="text-[11px] text-emerald-400">Netto-Umsatz</div>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-3.5">
+              <div class="text-[11px] font-semibold text-slate-400">Offene Pipeline</div>
+              <div id="statOpenVolume" class="text-xl font-extrabold text-sky-400 font-mono mt-0.5">0,00 €</div>
+              <div class="text-[11px] text-slate-500">Wartet auf Antwort</div>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-3.5">
+              <div class="text-[11px] font-semibold text-slate-400">Erfasste Angebote</div>
+              <div id="statTotalOffers" class="text-xl font-extrabold text-orange-400 font-mono mt-0.5">0</div>
+              <div class="text-[11px] text-slate-500">inkl. Auto-Tracking</div>
+            </div>
+          </div>
+
+          <!-- Pipeline Table -->
+          <div class="overflow-x-auto border border-slate-700/80 rounded-xl bg-slate-900/50">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-900/90 border-b border-slate-700 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <th class="py-3 px-3">Datum</th>
+                  <th class="py-3 px-3">Kunde &amp; E-Mail</th>
+                  <th class="py-3 px-3 text-right">Summe Netto</th>
+                  <th class="py-3 px-3">Status / Rückmeldung</th>
+                  <th class="py-3 px-3 text-right">Nächster Schritt</th>
+                </tr>
+              </thead>
+              <tbody id="pipelineTableBody" class="divide-y divide-slate-800 text-xs"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 5: KUNDEN-ANSCHREIBEN & DRUCKANSICHT -->
+        <div id="tabPanel-letter" class="hidden p-4 sm:p-6 flex-1 flex flex-col">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4 no-print">
             <div>
-              <h3 class="font-bold text-slate-800 text-base">Kunden-Anschreiben &amp; Druckfertiges Angebot</h3>
-              <p class="text-xs text-slate-500">Direkt per E-Mail versenden oder als sauberes PDF für den Kunden ausdrucken.</p>
+              <h3 class="font-bold text-white text-base">Kunden-Anschreiben &amp; DIN-A4 Druckvorschau</h3>
+              <p class="text-xs text-slate-400">Individueller Begleittext für E-Mail und PDF-Ausdruck.</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="copyLetterText()" class="px-3.5 py-2 rounded-xl bg-shk-blue hover:bg-shk-blueDark text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm">
-                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Anschreiben kopieren
+            <div class="flex gap-2">
+              <button type="button" onclick="copyLetterText()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-bold transition">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Text kopieren
               </button>
-              <button type="button" onclick="printOfferDocument()" class="px-3.5 py-2 rounded-xl bg-shk-orange hover:bg-shk-orangeHover text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm">
-                <i data-lucide="printer" class="w-3.5 h-3.5"></i> Angebot drucken / PDF
+              <button type="button" onclick="printOfferDocument()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-sm transition">
+                <i data-lucide="printer" class="w-3.5 h-3.5"></i> Als PDF drucken
               </button>
             </div>
           </div>
 
-          <!-- Editierbares Anschreiben -->
-          <div class="mb-6 no-print">
-            <label for="coverLetterText" class="block text-xs font-semibold text-slate-700 mb-1.5">E-Mail- / Angebots-Begleittext (frei anpassbar):</label>
-            <textarea id="coverLetterText" rows="7" oninput="renderLetterPreview()" class="w-full rounded-xl border border-slate-300 p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-shk-blue/20 focus:border-shk-blue"></textarea>
+          <div class="mb-5 no-print">
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Begleittext bearbeiten</label>
+            <textarea id="coverLetterText" rows="5" oninput="renderLetterPreview()" class="w-full glass-input rounded-xl px-3.5 py-2.5 text-sm leading-relaxed"></textarea>
           </div>
 
-          <!-- DIN A4 Vorschau / Druckbereich -->
-          <div id="printableDocument" class="bg-white border border-slate-300 rounded-xl p-6 sm:p-10 shadow-sm max-w-4xl mx-auto">
-            <div class="flex flex-col sm:flex-row justify-between items-start border-b-2 border-shk-blue pb-5 mb-6 gap-4">
+          <!-- Clean White DIN-A4 Preview -->
+          <div class="border border-slate-300 rounded-xl p-6 sm:p-8 bg-white text-slate-900 shadow-lg max-w-3xl mx-auto w-full">
+            <div class="flex justify-between items-start border-b border-slate-200 pb-4 mb-6">
               <div>
-                <div id="docCompanyHeader" class="text-xl font-extrabold text-shk-blue">Meisterbetrieb Haustechnik GmbH</div>
-                <div class="text-xs text-slate-500 mt-1">Sanitär • Heizung • Klima • Wärmepumpen-Service</div>
+                <div id="docCompanyHeader" class="font-extrabold text-slate-900 text-base">Meisterbetrieb Haustechnik Norden GmbH</div>
+                <div class="text-xs text-slate-500">Sanitär • Heizung • Klima • Wärmepumpentechnik</div>
               </div>
-              <div class="text-left sm:text-right text-xs text-slate-600">
-                <div class="font-bold text-slate-900 text-sm">ANGEBOT</div>
-                <div id="docOfferNumber">Angebots-Nr.: ANG-2026-1042</div>
+              <div class="text-right text-xs text-slate-500">
+                <div class="font-bold text-slate-800">ANGEBOT</div>
                 <div id="docOfferDate">Datum: 09.12.2026</div>
-                <div>Bindefrist: 3 Wochen</div>
+                <div>Gültigkeit: 30 Tage</div>
               </div>
             </div>
 
-            <div class="mb-6">
-              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Auftraggeber / Bauvorhaben</div>
-              <div id="docCustomerBlock" class="text-sm font-bold text-slate-900">Familie Weber, Hafenstraße 12, 26506 Norden</div>
+            <div class="mb-6 text-xs text-slate-700">
+              <div class="font-semibold text-slate-400 uppercase text-[10px] mb-0.5">Empfänger</div>
+              <div id="docCustomerBlock" class="font-semibold text-sm text-slate-900">Familie Weber, Hafenstraße 12, 26506 Norden</div>
+              <div id="docCustomerEmailBlock" class="text-xs text-slate-500 mt-0.5"></div>
             </div>
 
-            <div id="docLetterBody" class="text-sm text-slate-700 whitespace-pre-line leading-relaxed mb-6"></div>
+            <div id="docLetterBody" class="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed mb-6"></div>
 
-            <!-- Kompakte LV-Tabelle im Dokument -->
             <table class="w-full text-left border-collapse text-xs mb-6">
               <thead>
-                <tr class="bg-slate-100 border-y border-slate-300 text-slate-700 font-bold">
+                <tr class="border-y border-slate-300 bg-slate-50 text-slate-700 font-bold">
                   <th class="py-2 px-2 w-10">Pos.</th>
-                  <th class="py-2 px-2">Bezeichnung / Leistung</th>
-                  <th class="py-2 px-2 w-16 text-right">Menge</th>
+                  <th class="py-2 px-2">Beschreibung</th>
+                  <th class="py-2 px-2 text-right w-14">Menge</th>
                   <th class="py-2 px-2 w-14">Einh.</th>
-                  <th class="py-2 px-2 w-24 text-right">EP Netto</th>
-                  <th class="py-2 px-2 w-24 text-right">GP Netto</th>
+                  <th class="py-2 px-2 text-right w-20">EP</th>
+                  <th class="py-2 px-2 text-right w-24">Gesamt</th>
                 </tr>
               </thead>
               <tbody id="docTableBody" class="divide-y divide-slate-200"></tbody>
             </table>
 
             <div class="flex justify-end">
-              <div class="w-64 text-xs space-y-1.5 border-t border-slate-300 pt-3">
-                <div class="flex justify-between">
-                  <span class="text-slate-600">Summe Netto:</span>
+              <div class="w-64 text-xs space-y-1">
+                <div class="flex justify-between text-slate-600">
+                  <span>Nettobetrag:</span>
                   <span id="docNet" class="font-semibold">0,00 €</span>
                 </div>
-                <div class="flex justify-between">
-                  <span id="docVatLabel" class="text-slate-600">zzgl. 19 % MwSt.:</span>
-                  <span id="docVat" class="font-semibold">0,00 €</span>
+                <div class="flex justify-between text-slate-600">
+                  <span id="docVatLabel">zzgl. 19 % MwSt.:</span>
+                  <span id="docVat">0,00 €</span>
                 </div>
-                <div class="flex justify-between text-sm font-extrabold text-shk-blue border-t border-slate-300 pt-1.5">
-                  <span>Gesamtsumme Brutto:</span>
+                <div class="flex justify-between font-bold text-sm text-slate-900 border-t border-slate-300 pt-1.5">
+                  <span>Gesamtbetrag Brutto:</span>
                   <span id="docGross">0,00 €</span>
                 </div>
               </div>
-            </div>
-
-            <div class="mt-8 pt-4 border-t border-slate-200 text-[11px] text-slate-500 flex flex-col sm:flex-row justify-between gap-2">
-              <span>Zahlungsbedingungen: 10 Tage nach Rechnungsstellung ohne Abzug.</span>
-              <span>Alle Arbeiten gemäß VOB/B bzw. BGB &amp; gültigen DIN-Vorschriften.</span>
             </div>
           </div>
         </div>
@@ -472,14 +707,78 @@
     </section>
   </main>
 
+  <!-- 1-CLICK APPROVAL & AUTO-EMAIL DISPATCH MODAL -->
+  <div id="approvalModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="glass-panel border border-slate-600/80 rounded-2xl max-w-xl w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-3.5 mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-orange-500/20 border border-orange-500/40 flex items-center justify-center text-orange-400">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-white text-base">Angebots-Freigabe &amp; Automatischer Versand</h3>
+            <p class="text-xs text-slate-400">Prüfe Empfänger &amp; Summe vor dem Versand an den Kunden.</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeApprovalModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3.5 text-sm mb-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">Empfänger (Kunde)</label>
+            <input type="text" id="modalCustomerName" class="w-full glass-input rounded-xl px-3 py-2 text-xs font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">Kunden-E-Mail-Adresse *</label>
+            <input type="email" id="modalCustomerEmail" placeholder="kunde@domain.de" class="w-full glass-input rounded-xl px-3 py-2 text-xs font-mono border-sky-500/50" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">E-Mail-Betreff</label>
+          <input type="text" id="modalEmailSubject" class="w-full glass-input rounded-xl px-3 py-2 text-xs" />
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-3.5 flex items-center justify-between">
+          <div>
+            <div class="text-xs text-slate-400">Freizugebende Auftragssumme</div>
+            <div id="modalTotalSummary" class="text-base font-extrabold text-orange-400 font-mono mt-0.5">0,00 € Brutto</div>
+          </div>
+          <div class="text-right text-xs text-slate-400">
+            <div id="modalPosSummary">0 Positionen</div>
+            <div class="text-emerald-400 font-semibold">+ Statistik-Tracking aktiv</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 justify-end">
+        <button type="button" onclick="dispatchOfferEmail(true)" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-bold transition">
+          <i data-lucide="mail" class="w-4 h-4 text-sky-400"></i>
+          <span>In Mail-App öffnen &amp; erfassen</span>
+        </button>
+        <button type="button" onclick="dispatchOfferEmail(false)" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white text-xs font-bold shadow-lg shadow-orange-500/25 transition">
+          <i data-lucide="send" class="w-4 h-4"></i>
+          <span>Freigeben &amp; Auto-Mail senden</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT APPLICATION LOGIC (100% COMPLETE & SELF-CONTAINED)         -->
+  <!-- ===================================================================== -->
   <script>
     // =========================================================================
-    // 1. DATENMODELL & PRESETS FÜR TYPISCHE SHK-AUFTRÄGE
+    // 1. PRAXIS-PRESETS INKL. E-MAIL, WERKZEUGLISTE & PIPELINE-DATEN
     // =========================================================================
     const PRESETS = [
       {
         customer: "Familie Weber, Hafenstraße 12, 26506 Norden",
-        notes: "Alte Gastherme Vaillant (22 Jahre alt) im HWR gegen neue Brennwerttherme inkl. Abgassystem im Schacht tauschen. 2 Heizkörper im OG durch moderne Kompaktheizkörper Typ 22 (600x1000) ersetzen inkl. voreinstellbarer Thermostatventile. Schlammabscheider und Magnetitfilter im Rücklauf einbauen, Anlage nach VDI 2035 befüllen, Altgerät fachgerecht entsorgen und Inbetriebnahme / Einweisung durchführen.",
+        email: "familie.weber.norden@web.de",
+        notes: "Alte Gastherme Vaillant (22 Jahre alt) im HWR gegen neue Brennwerttherme inkl. Abgassystem im Schacht tauschen. 2 Heizkörper im OG durch moderne Kompaktheizkörper Typ 22 (600x1000) ersetzen inkl. voreinstellbarer Thermostatventile. Schlammabscheider und Magnetitfilter im Rücklauf einbauen, Anlage nach VDI 2035 befüllen, Altgerät fachgerecht entsorgen und Inbetriebnahme / Einweisung durchführen. Angebot bitte an familie.weber.norden@web.de senden.",
         data: {
           offerItems: [
             {
@@ -563,21 +862,33 @@
             { group: "Wärmeerzeuger & Abgas", name: "Gas-Durchgangskugelhahn DN 20 mit TAS (thermische Absperrsicherung)", qty: 1, unit: "Stk", checked: false },
             { group: "Wärmeerzeuger & Abgas", name: "Membran-Ausdehnungsgefäß 18 Liter inkl. Kappenventil DN 20", qty: 1, unit: "Stk", checked: false },
             { group: "Heizkörper & Armaturen", name: "Kompaktheizkörper Typ 22, Bauhöhe 600 x Baulänge 1000 mm, weiß", qty: 2, unit: "Stk", checked: false },
-            { group: "Heizkörper & Armaturen", name: "Thermostatventil-Unterteil 1/2\" voreinstellbar + Thermostatkopf", qty: 2, unit: "Set", checked: false },
-            { group: "Heizkörper & Armaturen", name: "Rücklaufverschraubung 1/2\" Eckform vernickelt", qty: 2, unit: "Stk", checked: false },
-            { group: "Heizkörper & Armaturen", name: "Magnetit- & Schlammabscheider DN 25 (1\") inkl. Wärmedämmschale", qty: 1, unit: "Stk", checked: false },
-            { group: "Rohr, Klein- & Dichtmaterial", name: "Kupferrohr 22x1 mm (Stangenware à 5 m)", qty: 10, unit: "m", checked: false },
-            { group: "Rohr, Klein- & Dichtmaterial", name: "Kupferrohr 15x1 mm (Stangenware à 5 m)", qty: 10, unit: "m", checked: false },
-            { group: "Rohr, Klein- & Dichtmaterial", name: "Pressfittinge Kupfer/Rotguss Sortiment 15/22 mm (Bögen, T-Stücke, Übergänge)", qty: 1, unit: "Set", checked: false },
+            { group: "Heizkörper & Armaturen", name: "Thermostatventil-Unterteil 1/2" voreinstellbar + Thermostatkopf", qty: 2, unit: "Set", checked: false },
+            { group: "Heizkörper & Armaturen", name: "Magnetit- & Schlammabscheider DN 25 (1") inkl. Wärmedämmschale", qty: 1, unit: "Stk", checked: false },
+            { group: "Rohr, Klein- & Dichtmaterial", name: "Kupferrohr 22x1 mm & 15x1 mm + DVGW-Pressfitting-Sortiment", qty: 1, unit: "Set", checked: false },
             { group: "Rohr, Klein- & Dichtmaterial", name: "VDI-2035 Heizungswasser-Enthärtungspatrone + Inhibitor", qty: 1, unit: "Stk", checked: false },
-            { group: "Rohr, Klein- & Dichtmaterial", name: "Verbrauchsmaterial: Hanf, Fermit, Gewindedichtfaden, Rohrisolierung EnEV, Dübel/Schellen", qty: 1, unit: "Psch", checked: true }
+            { group: "Rohr, Klein- & Dichtmaterial", name: "Verbrauchsmaterial: Hanf, Fermit, Gewindedichtfaden, EnEV-Isolierung", qty: 1, unit: "Psch", checked: true }
           ],
-          coverLetter: "Sehr geehrte Familie Weber,\n\nvielen Dank für den angenehmen Ortstermin und Ihr Vertrauen. Wie besprochen haben wir Ihnen ein transparentes Angebot für die Erneuerung Ihrer Heizungsanlage sowie den Austausch der beiden Heizkörper im Obergeschoss zusammengestellt.\n\nDurch die Kombination aus moderner Brennwerttechnik, Magnetit- und Schlammabscheidung sowie der normgerechten Befüllung nach VDI 2035 sichern Sie einen dauerhaft effizienten und störungsfreien Betrieb Ihrer Anlage.\n\nFür Rückfragen oder zur Terminabstimmung stehen wir Ihnen jederzeit gerne telefonisch zur Verfügung."
+          toolsList: [
+            { name: "Akku-Pressmaschine inkl. Pressbacken M/V 15–28 mm", category: "Werkzeug", checked: true },
+            { name: "Abgasanalysegerät (z. B. Testo 300) inkl. Ringspalt-Sonde", category: "Messgerät", checked: false },
+            { name: "Elektronisches Gas-Lecksuchgerät & Druckprüfset (150 mbar / 1 bar)", category: "Prüfmittel", checked: false },
+            { name: "VDI-2035 Befüllstation & Leitfähigkeitsmessgerät", category: "Wasseraufbereitung", checked: false },
+            { name: "Sackkarre / Treppensteiger & Schacht-Einzugsseil (15 m)", category: "Transport", checked: false },
+            { name: "Nass-/Trockensauger Klasse M & Schweißerschutzmatte", category: "Baustelle", checked: true }
+          ],
+          coverLetter: "Sehr geehrte Familie Weber,
+
+vielen Dank für den angenehmen Ortstermin und Ihr Vertrauen. Wie besprochen haben wir Ihnen ein transparentes Angebot für die Erneuerung Ihrer Heizungsanlage sowie den Austausch der beiden Heizkörper im Obergeschoss zusammengestellt.
+
+Durch die Kombination aus moderner Brennwerttechnik, Magnetit- und Schlammabscheidung sowie der normgerechten Befüllung nach VDI 2035 sichern Sie einen dauerhaft effizienten und störungsfreien Betrieb Ihrer Anlage.
+
+Für Rückfragen oder zur Terminabstimmung stehen wir Ihnen jederzeit gerne zur Verfügung."
         }
       },
       {
         customer: "Herr Markus Lindner, Deichblick 8, 26506 Norden",
-        notes: "Teil-Modernisierung Gäste-WC und Hauptbad: Altes Stand-WC demontieren, Vorwandelement mit Unterputz-Spülkasten setzen, spülrandloses Wand-WC inkl. Softclose-Deckel montieren. Außerdem 2 Waschtische (80 cm und 50 cm) samt Einhebelmischern, Eckventilen und Design-Siphons erneuern.",
+        email: "m.lindner@nordsee-mail.de",
+        notes: "Teil-Modernisierung Gäste-WC und Hauptbad: Altes Stand-WC demontieren, Vorwandelement mit Unterputz-Spülkasten setzen, spülrandloses Wand-WC inkl. Softclose-Deckel montieren. Außerdem 2 Waschtische (80 cm und 50 cm) samt Einhebelmischern, Eckventilen und Design-Siphons erneuern. E-Mail: m.lindner@nordsee-mail.de",
         data: {
           offerItems: [
             {
@@ -640,21 +951,30 @@
             { group: "Vorwand & Keramik", name: "WC-Montageelement UP-Spülkasten 112 cm (z. B. Geberit Duofix)", qty: 1, unit: "Stk", checked: false },
             { group: "Vorwand & Keramik", name: "Betätigungsplatte 2-Mengen-Spülung alpinweiß", qty: 1, unit: "Stk", checked: false },
             { group: "Vorwand & Keramik", name: "Wand-WC spülrandlos weiß + WC-Sitz Softclose + Schallschutzmatte", qty: 1, unit: "Set", checked: false },
-            { group: "Vorwand & Keramik", name: "Möbelwaschtisch Keramik 800 x 460 mm weiß", qty: 1, unit: "Stk", checked: false },
-            { group: "Vorwand & Keramik", name: "Handwaschbecken Keramik 500 x 380 mm weiß", qty: 1, unit: "Stk", checked: false },
-            { group: "Armaturen & Ablauf", name: "Waschtisch-Einhebelmischer DN 15 Chrom inkl. Ablaufgarnitur", qty: 2, unit: "Stk", checked: false },
-            { group: "Armaturen & Ablauf", name: "Eckregulierventil 1/2\" x 3/8\" selbstdichtend verchromt", qty: 4, unit: "Stk", checked: false },
-            { group: "Armaturen & Ablauf", name: "Messing-Röhrensiphon 1 1/4\" x 32 mm verchromt inkl. Rosette", qty: 2, unit: "Stk", checked: false },
-            { group: "Rohr, Klein- & Dichtmaterial", name: "HT-Abflussrohr & Bögen DN 50 / DN 90 + HT-Gleitmittel", qty: 1, unit: "Set", checked: false },
-            { group: "Rohr, Klein- & Dichtmaterial", name: "Mehrschichtverbundrohr 16x2 mm + Pressfittinge + Schallschutz-Rohrschellen", qty: 1, unit: "Set", checked: false },
-            { group: "Rohr, Klein- & Dichtmaterial", name: "Sanitärsilikon fungizid weiß/transparent + Stockschrauben M10/M12", qty: 1, unit: "Psch", checked: true }
+            { group: "Vorwand & Keramik", name: "Möbelwaschtisch Keramik 800 mm & Handwaschbecken 500 mm", qty: 2, unit: "Stk", checked: false },
+            { group: "Armaturen & Ablauf", name: "Waschtisch-Einhebelmischer DN 15 Chrom + 4x Eckventil + 2x Röhrensiphon", qty: 1, unit: "Set", checked: false },
+            { group: "Rohr, Klein- & Dichtmaterial", name: "HT-Abflussrohr DN 50/90, Mehrschichtverbundrohr 16x2 mm & Sanitärsilikon", qty: 1, unit: "Psch", checked: true }
           ],
-          coverLetter: "Sehr geehrter Herr Lindner,\n\ngerne unterbreiten wir Ihnen das Angebot für die Teil-Modernisierung Ihrer Sanitärobjekte im Gäste-WC und Hauptbad.\n\nAlle aufgeführten Markenkomponenten sind auf Langlebigkeit, Pflegeleichtigkeit und Wassereffizienz ausgelegt. Die Arbeiten können in zwei Bauabschnitten (Rohmontage vor Fliesen/Trockenbau und anschließende Feininstallation) flexibel eingeplant werden.\n\nWir freuen uns auf Ihre Rückmeldung!"
+          toolsList: [
+            { name: "Akku-Pressmaschine inkl. TH/U-Kontur Pressbacken 16–20 mm", category: "Werkzeug", checked: true },
+            { name: "Bohrhammer SDS-Plus + Steinbohrer 10/12/14 mm", category: "Werkzeug", checked: false },
+            { name: "Kreuzlinienlaser & Wasserwaage 120 cm (Vorwand-Ausrichtung)", category: "Messgerät", checked: false },
+            { name: "Rohrabschneider Kunststoff/Verbundrohr & Kalibrierer", category: "Werkzeug", checked: true },
+            { name: "Armaturenzange (glatte Backen) & Standhahnmutternschlüssel", category: "Feinmontage", checked: false }
+          ],
+          coverLetter: "Sehr geehrter Herr Lindner,
+
+gerne unterbreiten wir Ihnen das Angebot für die Teil-Modernisierung Ihrer Sanitärobjekte im Gäste-WC und Hauptbad.
+
+Alle aufgeführten Markenkomponenten sind auf Langlebigkeit, Pflegeleichtigkeit und Wassereffizienz ausgelegt. Die Arbeiten können in zwei Bauabschnitten flexibel eingeplant werden.
+
+Wir freuen uns auf Ihre Rückmeldung!"
         }
       },
       {
         customer: "Praxisgemeinschaft Dr. Klein, Neuer Weg 44, 26506 Norden",
-        notes: "Fußbodenheizung (ca. 160 m², 12 Heizkreise auf 2 Heizkreisverteilern) komplett mit Spülkompressor spülen, verschlammte Durchflussmesser (Topmeter) am EG-Verteiler tauschen, Anlage mit aufbereitetem Wasser nach VDI 2035 befüllen und hydraulischen Abgleich inkl. Dokumentation durchführen.",
+        email: "verwaltung@praxis-dr-klein-norden.de",
+        notes: "Fußbodenheizung (ca. 160 m², 12 Heizkreise auf 2 Heizkreisverteilern) komplett mit Spülkompressor spülen, verschlammte Durchflussmesser (Topmeter) am EG-Verteiler tauschen, Anlage mit aufbereitetem Wasser nach VDI 2035 befüllen und hydraulischen Abgleich inkl. Dokumentation durchführen. Mail an verwaltung@praxis-dr-klein-norden.de.",
         data: {
           offerItems: [
             {
@@ -707,23 +1027,72 @@
           wholesaleItems: [
             { group: "Verteiler & Regelung", name: "Durchflussmesser / Topmeter 0–5 l/min passend für Edelstahl-HKV", qty: 6, unit: "Stk", checked: false },
             { group: "Verteiler & Regelung", name: "Thermischer Stellantrieb 230V stromlos geschlossen (NC) M30x1,5", qty: 2, unit: "Stk", checked: false },
-            { group: "Verteiler & Regelung", name: "KFE-Kugelhahn 1/2\" selbstdichtend mit Schlauchverschraubung", qty: 2, unit: "Stk", checked: false },
-            { group: "Wasseraufbereitung & Chemie", name: "Systemreiniger Fußbodenheizung (Kanister 1 Liter, ausreichend für 200 l)", qty: 1, unit: "Stk", checked: false },
-            { group: "Wasseraufbereitung & Chemie", name: "Vollschutz-Inhibitor nach VDI 2035 (Kanister 1 Liter)", qty: 1, unit: "Stk", checked: false },
-            { group: "Wasseraufbereitung & Chemie", name: "Mischbettharz-Nachfüllpackung für Entsalzungspatrone", qty: 1, unit: "Stk", checked: false },
-            { group: "Rohr, Klein- & Dichtmaterial", name: "O-Ring-Sortiment EPDM, Flachdichtungen 1/2\"–1\", Spülschlauch-Kupplungen", qty: 1, unit: "Psch", checked: true }
+            { group: "Wasseraufbereitung & Chemie", name: "Systemreiniger Fußbodenheizung + Vollschutz-Inhibitor VDI 2035", qty: 1, unit: "Set", checked: false },
+            { group: "Rohr, Klein- & Dichtmaterial", name: "O-Ring-Sortiment EPDM, Flachdichtungen 1/2"–1", Spülschlauch-Kupplungen", qty: 1, unit: "Psch", checked: true }
           ],
-          coverLetter: "Sehr geehrtes Praxisteam Dr. Klein,\n\nvielen Dank für Ihre Anfrage zur Wiederherstellung der vollen Heizleistung Ihrer Fußbodenheizung.\n\nDurch eine gezielte Impulsspülung der 12 Heizkreise, den Austausch der verschmutzten Durchflussmesser sowie einen präzisen hydraulischen Abgleich beseitigen wir Durchflussstörungen und senken gleichzeitig Ihren Energieverbrauch.\n\nGerne legen wir den Termin auf einen Mittwoch- oder Freitagnachmittag, damit Ihr Praxisbetrieb ungestört weiterlaufen kann."
+          toolsList: [
+            { name: "Spülkompressor (z. B. Rems Multi-Push / Rothenberger Ropuls)", category: "Spezialgerät", checked: false },
+            { name: "2x Spülschlauch 3/4" (je 10 m) inkl. Verteiler-Adapter", category: "Zubehör", checked: false },
+            { name: "VDI-2035 Entsalzungspatrone & pH-/Leitwert-Tester", category: "Wasseraufbereitung", checked: false },
+            { name: "Wärmebildkamera zur Kontrolle der Heizkreis-Erwärmung", category: "Messgerät", checked: false }
+          ],
+          coverLetter: "Sehr geehrtes Praxisteam Dr. Klein,
+
+vielen Dank für Ihre Anfrage zur Wiederherstellung der vollen Heizleistung Ihrer Fußbodenheizung.
+
+Durch eine gezielte Impulsspülung der 12 Heizkreise, den Austausch der verschmutzten Durchflussmesser sowie einen präzisen hydraulischen Abgleich beseitigen wir Durchflussstörungen und senken gleichzeitig Ihren Energieverbrauch.
+
+Gerne legen wir den Termin auf einen Mittwoch- oder Freitagnachmittag, damit Ihr Praxisbetrieb ungestört weiterlaufen kann."
         }
       }
     ];
 
-    // Aktueller Anwendungszustand
+    // Default Pipeline Entries for Statistics & Tracking
+    const DEFAULT_PIPELINE = [
+      {
+        id: "ANG-2026-104",
+        date: "04.12.2026",
+        customer: "Baugesellschaft Küste mbH",
+        email: "einkauf@kuestenbau-norden.de",
+        netAmount: 14850.00,
+        status: "Angenommen",
+        replyNote: "Freigabe erteilt – Start nächste Woche",
+        nextStep: "Material bestellt • Monteur eingeplant"
+      },
+      {
+        id: "ANG-2026-105",
+        date: "06.12.2026",
+        customer: "Eheleute Janssen, Ostlintel",
+        email: "h.janssen64@gmx.de",
+        netAmount: 6420.00,
+        status: "Angenommen",
+        replyNote: "Per Mail bestätigt am 08.12.",
+        nextStep: "Wärmepumpen-Paket kommissioniert"
+      },
+      {
+        id: "ANG-2026-106",
+        date: "08.12.2026",
+        customer: "Bäckerei Peters & Söhne",
+        email: "info@baeckerei-peters-norden.de",
+        netAmount: 3190.00,
+        status: "Versendet",
+        replyNote: "Geöffnet (2x angesehen)",
+        nextStep: "Follow-up in 48 Std. geplant"
+      }
+    ];
+
+    // Global State
     let state = {
       offerItems: [],
       wholesaleItems: [],
-      coverLetter: ""
+      toolsList: [],
+      coverLetter: "",
+      currentStatus: "Entwurf"
     };
+
+    let pipeline = [];
+    let recognition = null;
+    let isRecording = false;
 
     // =========================================================================
     // 2. INITIALISIERUNG & UI-HELFER
@@ -731,6 +1100,9 @@
     window.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
       updateCurrentDate();
+      setDefaultScheduleDate();
+      initPipelineStorage();
+      initSpeechRecognition();
       loadPreset(0, true);
     });
 
@@ -741,27 +1113,33 @@
       if (dateEl) dateEl.textContent = `Datum: ${formatted}`;
     }
 
+    function setDefaultScheduleDate() {
+      const dt = new Date();
+      dt.setDate(dt.getDate() + 4);
+      dt.setHours(8, 0, 0, 0);
+      const localISO = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      const input = document.getElementById('plannedStartDate');
+      if (input) input.value = localISO;
+    }
+
     function showToast(message, type = 'success') {
       const container = document.getElementById('toastContainer');
       const toast = document.createElement('div');
       const colors = type === 'error'
-        ? 'bg-red-600 text-white'
+        ? 'bg-red-600/95 border border-red-400/50 text-white'
         : type === 'info'
-          ? 'bg-shk-slate text-white'
-          : 'bg-emerald-600 text-white';
+          ? 'bg-slate-800/95 border border-sky-500/40 text-sky-100'
+          : 'bg-emerald-600/95 border border-emerald-400/50 text-white';
 
-      toast.className = `${colors} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2 pointer-events-auto transform transition-all duration-300 translate-y-2 opacity-0`;
+      toast.className = `${colors} px-4 py-3 rounded-xl shadow-2xl text-xs sm:text-sm font-semibold flex items-center gap-2 pointer-events-auto transform transition-all duration-300 translate-y-2 opacity-0 backdrop-blur-md`;
       toast.innerHTML = `<span>${message}</span>`;
       container.appendChild(toast);
 
-      requestAnimationFrame(() => {
-        toast.classList.remove('translate-y-2', 'opacity-0');
-      });
-
+      requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
       setTimeout(() => {
         toast.classList.add('translate-y-2', 'opacity-0');
         setTimeout(() => toast.remove(), 300);
-      }, 3200);
+      }, 3400);
     }
 
     function toggleSettingsPanel() {
@@ -772,23 +1150,23 @@
     }
 
     function switchTab(tabName) {
-      const tabs = ['offer', 'wholesale', 'letter'];
+      const tabs = ['offer', 'wholesale', 'planning', 'stats', 'letter'];
       tabs.forEach(t => {
         const panel = document.getElementById(`tabPanel-${t}`);
         const btn = document.getElementById(`tabBtn-${t}`);
+        if (!panel || !btn) return;
         if (t === tabName) {
           panel.classList.remove('hidden');
-          btn.classList.add('border-shk-blue', 'text-shk-blue', 'bg-white', 'shadow-sm', 'font-bold');
-          btn.classList.remove('border-transparent', 'text-slate-600', 'font-semibold');
+          btn.classList.add('border-sky-400', 'text-sky-400', 'bg-slate-800/80', 'font-bold');
+          btn.classList.remove('border-transparent', 'text-slate-400', 'font-semibold');
         } else {
           panel.classList.add('hidden');
-          btn.classList.remove('border-shk-blue', 'text-shk-blue', 'bg-white', 'shadow-sm', 'font-bold');
-          btn.classList.add('border-transparent', 'text-slate-600', 'font-semibold');
+          btn.classList.remove('border-sky-400', 'text-sky-400', 'bg-slate-800/80', 'font-bold');
+          btn.classList.add('border-transparent', 'text-slate-400', 'font-semibold');
         }
       });
-      if (tabName === 'letter') {
-        renderLetterPreview();
-      }
+      if (tabName === 'letter') renderLetterPreview();
+      if (tabName === 'stats') renderPipelineStats();
     }
 
     function formatCurrency(val) {
@@ -804,20 +1182,172 @@
         .replace(/"/g, '&quot;');
     }
 
+    function clearNotes() {
+      document.getElementById('jobNotes').value = '';
+      document.getElementById('interimTranscript').textContent = '';
+      showToast('Notizfeld geleert.', 'info');
+    }
+
     // =========================================================================
-    // 3. PRESETS & GEMINI KI-GENERIERUNG (MIT STRUCTURED OUTPUT & FALLBACK)
+    // 3. HANDS-FREE SPRACHEINGABE & E-MAIL-EXTRAKTION (WEB SPEECH API)
+    // =========================================================================
+    function initSpeechRecognition() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        const badge = document.getElementById('voiceStatusBadge');
+        if (badge) badge.textContent = 'Browser ohne Speech-API';
+        return;
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.lang = 'de-DE';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onstart = () => {
+        isRecording = true;
+        updateVoiceUI(true);
+      };
+
+      recognition.onresult = (event) => {
+        let interim = '';
+        let finalChunk = '';
+
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalChunk += transcript + ' ';
+          } else {
+            interim += transcript;
+          }
+        }
+
+        document.getElementById('interimTranscript').textContent = interim ? `„${interim}...“` : '';
+
+        if (finalChunk.trim()) {
+          const normalized = normalizeSpokenText(finalChunk.trim());
+          const notesEl = document.getElementById('jobNotes');
+          const prefix = notesEl.value && !notesEl.value.endsWith(' ') && !notesEl.value.endsWith('
+') ? ' ' : '';
+          notesEl.value += prefix + normalized;
+          detectCustomerEmail();
+        }
+      };
+
+      recognition.onerror = (event) => {
+        if (event.error !== 'no-speech') {
+          showToast(`Mikrofon-Hinweis: ${event.error}`, 'error');
+        }
+        isRecording = false;
+        updateVoiceUI(false);
+      };
+
+      recognition.onend = () => {
+        if (isRecording) {
+          try { recognition.start(); } catch (e) {}
+        } else {
+          updateVoiceUI(false);
+        }
+      };
+    }
+
+    function toggleVoiceRecording() {
+      if (!recognition) {
+        showToast('Spracheingabe wird in diesem Browser nicht unterstützt (bitte Chrome/Edge/Safari nutzen).', 'error');
+        return;
+      }
+      if (isRecording) {
+        isRecording = false;
+        recognition.stop();
+        updateVoiceUI(false);
+        showToast('Sprachaufnahme beendet. E-Mail & Text wurden übernommen.', 'info');
+      } else {
+        try {
+          recognition.start();
+          showToast('Mikrofon aktiv – sprich einfach deine Notizen und die Kunden-E-Mail ein.');
+        } catch (e) {
+          showToast('Mikrofon konnte nicht gestartet werden.', 'error');
+        }
+      }
+    }
+
+    function updateVoiceUI(recording) {
+      const btn = document.getElementById('voiceBtn');
+      const icon = document.getElementById('voiceBtnIcon');
+      const wave = document.getElementById('soundwaveBox');
+      const badge = document.getElementById('voiceStatusBadge');
+      const hint = document.getElementById('voicePromptHint');
+
+      if (recording) {
+        btn.classList.add('voice-recording', 'from-red-600', 'to-red-700');
+        icon.setAttribute('data-lucide', 'square');
+        wave.classList.remove('hidden');
+        badge.textContent = 'Aufnahme läuft...';
+        badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/40';
+        hint.textContent = 'Sprich jetzt – Tippen zum Stoppen';
+      } else {
+        btn.classList.remove('voice-recording', 'from-red-600', 'to-red-700');
+        icon.setAttribute('data-lucide', 'mic');
+        wave.classList.add('hidden');
+        document.getElementById('interimTranscript').textContent = '';
+        badge.textContent = 'Mikrofon bereit';
+        badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+        hint.textContent = 'Tippen & während der Arbeit reinsprechen';
+      }
+      lucide.createIcons();
+    }
+
+    // Wandelt gesprochene E-Mail-Muster wie "weber klammeraffe web punkt de" in "weber@web.de" um
+    function normalizeSpokenText(text) {
+      return text
+        .replace(/\s+(klammeraffe|at|ät)\s+/gi, '@')
+        .replace(/\s+punkt\s+/gi, '.')
+        .replace(/\s+bindestrich\s+/gi, '-')
+        .replace(/\s+unterstrich\s+/gi, '_');
+    }
+
+    function detectCustomerEmail() {
+      const combined = `${document.getElementById('customerName').value} ${document.getElementById('jobNotes').value}`;
+      const normalized = normalizeSpokenText(combined);
+      const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+      const matches = normalized.match(emailRegex);
+
+      const emailInput = document.getElementById('customerEmail');
+      const badge = document.getElementById('emailDetectedBadge');
+
+      if (matches && matches.length > 0) {
+        const foundEmail = matches[matches.length - 1].toLowerCase();
+        if (emailInput.value !== foundEmail) {
+          emailInput.value = foundEmail;
+        }
+        badge.classList.remove('hidden');
+      } else if (!emailInput.value.trim()) {
+        badge.classList.add('hidden');
+      }
+      renderLetterPreview();
+    }
+
+    // =========================================================================
+    // 4. PRESETS & KI-GENERIERUNG (LV, GROSSHANDEL, WERKZEUG & ANSCHREIBEN)
     // =========================================================================
     function loadPreset(index, silent = false) {
       const preset = PRESETS[index];
       if (!preset) return;
 
       document.getElementById('customerName').value = preset.customer;
+      document.getElementById('customerEmail').value = preset.email || '';
       document.getElementById('jobNotes').value = preset.notes;
 
-      state = JSON.parse(JSON.stringify(preset.data));
+      state = {
+        ...JSON.parse(JSON.stringify(preset.data)),
+        currentStatus: "Entwurf"
+      };
+
+      detectCustomerEmail();
+      updateWorkflowStatusUI("Entwurf");
       recalculateAll(false);
       if (!silent) {
-        showToast(`Beispiel "${preset.customer.split(',')[0]}" geladen.`);
+        showToast(`Szenario "${preset.customer.split(',')[0]}" geladen.`);
       }
     }
 
@@ -826,9 +1356,11 @@
       const customer = document.getElementById('customerName').value.trim() || 'Sehr geehrte Damen und Herren';
 
       if (!notes) {
-        showToast('Bitte geben Sie zuerst Stichpunkte zum Auftrag ein.', 'error');
+        showToast('Bitte sprich oder tippe zuerst Stichpunkte zum Auftrag ein.', 'error');
         return;
       }
+
+      detectCustomerEmail();
 
       const btn = document.getElementById('generateBtn');
       const btnText = document.getElementById('generateBtnText');
@@ -836,37 +1368,37 @@
 
       btn.disabled = true;
       btn.classList.add('opacity-75', 'cursor-wait');
-      btnText.textContent = 'KI kalkuliert LV, Materialliste & Anschreiben...';
-      statusHint.textContent = 'Analysiere SHK-Leistungen, Arbeitszeiten und Kleinmaterial...';
+      btnText.textContent = 'KI erstellt LV, Materialliste & Werkzeugplan...';
+      statusHint.textContent = 'Analysiere SHK-Leistungen, Arbeitszeiten, E-Mail & Spezialwerkzeuge...';
 
       const rateMonteur = parseFloat(document.getElementById('rateMonteur').value) || 68;
       const rateHelfer = parseFloat(document.getElementById('rateHelfer').value) || 42;
       const markup = parseFloat(document.getElementById('materialMarkup').value) || 15;
 
       const systemPrompt = `Du bist ein erfahrener SHK-Handwerksmeister und Kalkulator (Sanitär, Heizung, Klima) in Deutschland.
-Erstelle aus den Stichpunkten des Nutzers eine realistische, praxisnahe Angebotskalkulation auf Deutsch.
-Beachte folgende Kalkulationsregeln:
+Erstelle aus den (ggf. diktierten) Stichpunkten eine praxisnahe Komplett-Kalkulation auf Deutsch:
 - Stundensatz Kundendienstmonteur: ${rateMonteur.toFixed(2)} EUR netto (role: "monteur")
 - Stundensatz Helfer/Azubi: ${rateHelfer.toFixed(2)} EUR netto (role: "helfer")
 - Materialaufschlag auf Einkaufspreis (ekPrice): ${markup} % -> unitPrice = ekPrice * ${(1 + markup / 100).toFixed(2)}
-- Trenne sauber zwischen Material-Positionen, Lohn-Positionen (Arbeitsstunden) und Pauschalen (z.B. Entsorgung, Spülung, Anfahrt).
-- Erstelle zusätzlich eine vollständige Großhandels-Bestellliste (wholesaleItems), gruppiert nach Gewerk/Baugruppe, inklusive praxisüblichem Klein-, Dichtungs- und Befestigungsmaterial (Hanf, Fermit, Pressfittinge, Schellen, VDI-2035-Aufbereitung etc.).
-- Formuliere ein höfliches, professionelles Angebots-Anschreiben (coverLetter) passend zum Kunden "${customer}".`;
+- Erstelle:
+  1. offerItems (Material, Lohn, Pauschale)
+  2. wholesaleItems (Großhandels-Bestellliste inkl. Klein-/Dichtmaterial)
+  3. toolsList (Benötigte Spezialgeräte, Mess- und Prüfmittel für den Sprinter)
+  4. coverLetter (Höfliches Angebots-Anschreiben an "${customer}")
+  5. detectedEmail (Falls eine E-Mail-Adresse im Text genannt wurde, sonst leerer String)`;
 
       const payload = {
-        contents: [{
-          parts: [{
-            text: `Kunde / Objekt: ${customer}\n\nAuftragsbeschreibung / Ortstermin-Notizen:\n${notes}`
-          }]
-        }],
-        systemInstruction: {
-          parts: [{ text: systemPrompt }]
-        },
+        contents: [{ parts: [{ text: `Kunde: ${customer}
+
+Notizen:
+${notes}` }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
         generationConfig: {
           responseMimeType: "application/json",
           responseSchema: {
             type: "OBJECT",
             properties: {
+              detectedEmail: { type: "STRING" },
               offerItems: {
                 type: "ARRAY",
                 items: {
@@ -898,9 +1430,21 @@ Beachte folgende Kalkulationsregeln:
                   required: ["group", "name", "qty", "unit", "checked"]
                 }
               },
+              toolsList: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    name: { type: "STRING" },
+                    category: { type: "STRING" },
+                    checked: { type: "BOOLEAN" }
+                  },
+                  required: ["name", "category", "checked"]
+                }
+              },
               coverLetter: { type: "STRING" }
             },
-            required: ["offerItems", "wholesaleItems", "coverLetter"]
+            required: ["offerItems", "wholesaleItems", "toolsList", "coverLetter"]
           }
         }
       };
@@ -919,41 +1463,45 @@ Beachte folgende Kalkulationsregeln:
         if (!rawText) throw new Error("Leere KI-Antwort");
 
         const parsed = JSON.parse(rawText);
-        if (!parsed.offerItems || !parsed.offerItems.length) {
-          throw new Error("Keine Positionen generiert");
+        if (!parsed.offerItems || !parsed.offerItems.length) throw new Error("Keine Positionen");
+
+        if (parsed.detectedEmail && !document.getElementById('customerEmail').value) {
+          document.getElementById('customerEmail').value = parsed.detectedEmail;
+          detectCustomerEmail();
         }
 
         state = {
           offerItems: parsed.offerItems,
           wholesaleItems: parsed.wholesaleItems || [],
-          coverLetter: parsed.coverLetter || ""
+          toolsList: parsed.toolsList || [],
+          coverLetter: parsed.coverLetter || "",
+          currentStatus: "Entwurf"
         };
 
+        updateWorkflowStatusUI("Entwurf");
         recalculateAll(false);
-        showToast('Angebot, Materialliste & Anschreiben erfolgreich generiert!');
-        statusHint.textContent = 'Kalkulation abgeschlossen. Alle Positionen sind rechts editierbar.';
+        showToast('Angebot, Materialliste & Werkzeugplan erstellt!');
+        statusHint.textContent = 'Bereit zur Freigabe! Klicke oben rechts auf „Freigeben & Senden“.';
       } catch (err) {
-        // Intelligenter Offline-/Regel-Fallback, falls API-Call fehlschlägt
         const fallbackData = buildSmartRuleFallback(customer, notes, rateMonteur, rateHelfer, markup);
-        state = fallbackData;
+        state = { ...fallbackData, currentStatus: "Entwurf" };
+        updateWorkflowStatusUI("Entwurf");
         recalculateAll(false);
-        showToast('Angebot über SHK-Kalkulationslogik erstellt.', 'info');
-        statusHint.textContent = 'Kalkulation erstellt. Sie können alle Zeilen direkt bearbeiten.';
+        showToast('Angebot & Werkzeugliste über SHK-Logik erstellt!', 'info');
+        statusHint.textContent = 'Bereit zur Freigabe! Klicke oben rechts auf „Freigeben & Senden“.';
       } finally {
         btn.disabled = false;
         btn.classList.remove('opacity-75', 'cursor-wait');
-        btnText.textContent = 'Angebot & Materialliste generieren';
+        btnText.textContent = 'Angebot, Materialliste & Plan erstellen';
       }
     }
 
-    async function fetchWithBackoff(url, options, maxRetries = 3) {
-      let delay = 1000;
+    async function fetchWithBackoff(url, options, maxRetries = 2) {
+      let delay = 800;
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
           const response = await fetch(url, options);
-          if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-          }
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
           return await response.json();
         } catch (error) {
           if (attempt === maxRetries) throw error;
@@ -963,23 +1511,30 @@ Beachte folgende Kalkulationsregeln:
       }
     }
 
-    // Regelbasierter SHK-Fallback (falls keine API-Verbindung besteht)
     function buildSmartRuleFallback(customer, notes, rateMonteur, rateHelfer, markup) {
       const factor = 1 + markup / 100;
       const lower = notes.toLowerCase();
       const offerItems = [];
       const wholesaleItems = [];
+      const toolsList = [];
 
       if (lower.includes('wärmepumpe')) {
         offerItems.push(
-          { title: "Luft/Wasser-Wärmepumpe Monoblock inkl. Hydraulikstation", description: "Invertergeregelte Wärmepumpe R290 inkl. Regler, Pufferspeicher & Warmwasserspeicher.", category: "Material", qty: 1, unit: "Psch", ekPrice: 8900, unitPrice: +(8900 * factor).toFixed(2) },
+          { title: "Luft/Wasser-Wärmepumpe Monoblock R290 inkl. Hydraulikstation", description: "Invertergeregelte Wärmepumpe inkl. Regler, Pufferspeicher & Warmwasserspeicher.", category: "Material", qty: 1, unit: "Psch", ekPrice: 8900, unitPrice: +(8900 * factor).toFixed(2) },
           { title: "Fundament-, Kernbohrungs- & Fernwärmeleitungs-Paket", description: "Kondensatablauf beheizt, Schwingungsdämpfer und isolierte Erdleitung.", category: "Material", qty: 1, unit: "Psch", ekPrice: 680, unitPrice: +(680 * factor).toFixed(2) },
-          { title: "Montageleistung Kundendienstmonteur Wärmepumpentechnik", description: "Aufstellung, hydraulische Einbindung, Elektro-Steuerleitung & Inbetriebnahme.", category: "Lohn", role: "monteur", qty: 24, unit: "Std", ekPrice: 38, unitPrice: rateMonteur }
+          { title: "Montageleistung Kundendienstmonteur Wärmepumpentechnik", description: "Aufstellung, hydraulische Einbindung, Elektro-Steuerleitung & Inbetriebnahme.", category: "Lohn", role: "monteur", qty: 24, unit: "Std", ekPrice: 38, unitPrice: rateMonteur },
+          { title: "Montageunterstützung Helfer / Azubi", description: "Einbringung Außeneinheit, Kernbohrung und Verrohrung.", category: "Lohn", role: "helfer", qty: 12, unit: "Std", ekPrice: 22, unitPrice: rateHelfer }
         );
         wholesaleItems.push(
           { group: "Wärmepumpe & Speicher", name: "Luft/Wasser-Wärmepumpe Paket inkl. Speicher & Regelung", qty: 1, unit: "Set", checked: false },
           { group: "Hydraulik & Zubehör", name: "Schlamm-/Magnetitabscheider DN 32 + Mikroblasenabscheider", qty: 1, unit: "Set", checked: false },
           { group: "Rohr, Klein- & Dichtmaterial", name: "Kupferrohr 28 mm + Pressfittinge + Kältekautschuk-Isolierung", qty: 1, unit: "Psch", checked: false }
+        );
+        toolsList.push(
+          { name: "Kernbohrgerät inkl. Bohrkrone DN 150 / DN 200", category: "Spezialgerät", checked: false },
+          { name: "Akku-Pressmaschine inkl. Pressbacken 28 / 35 mm", category: "Werkzeug", checked: true },
+          { name: "VDI-2035 Befüllstation & Frostschutz-Refraktometer", category: "Wasseraufbereitung", checked: false },
+          { name: "Schwerlast-Transportkarre / Hebegurte", category: "Transport", checked: false }
         );
       } else {
         offerItems.push(
@@ -992,6 +1547,11 @@ Beachte folgende Kalkulationsregeln:
           { group: "Hauptmaterial", name: "Anlagenkomponenten laut Leistungsverzeichnis", qty: 1, unit: "Set", checked: false },
           { group: "Rohr, Klein- & Dichtmaterial", name: "Pressfittinge, Rohrmaterial, Dichtmittel (Hanf/Fermit) & Befestigung", qty: 1, unit: "Psch", checked: false }
         );
+        toolsList.push(
+          { name: "Akku-Pressmaschine inkl. Pressbacken-Koffer (15–28 mm)", category: "Werkzeug", checked: true },
+          { name: "Druckprüfpumpe & Manometer-Set", category: "Prüfmittel", checked: false },
+          { name: "Bohrhammer SDS-Plus & Dübel-Sortiment", category: "Werkzeug", checked: true }
+        );
       }
 
       const salutation = customer.includes('Familie')
@@ -1001,12 +1561,17 @@ Beachte folgende Kalkulationsregeln:
       return {
         offerItems,
         wholesaleItems,
-        coverLetter: `${salutation}\n\nvielen Dank für Ihre Anfrage. Gerne unterbreiten wir Ihnen auf Basis Ihrer Angaben folgendes Angebot für die gewünschten SHK-Arbeiten.\n\nAlle Leistungen werden fachgerecht nach den geltenden anerkannten Regeln der Technik ausgeführt. Für Rückfragen oder zur Terminabstimmung stehen wir Ihnen jederzeit gerne zur Verfügung.`
+        toolsList,
+        coverLetter: `${salutation}
+
+vielen Dank für Ihre Anfrage. Gerne unterbreiten wir Ihnen auf Basis Ihrer Angaben folgendes Angebot für die gewünschten SHK-Arbeiten.
+
+Alle Leistungen werden fachgerecht nach den geltenden anerkannten Regeln der Technik ausgeführt. Für Rückfragen oder zur Terminabstimmung stehen wir Ihnen jederzeit gerne zur Verfügung.`
       };
     }
 
     // =========================================================================
-    // 4. LIVE-KALKULATION & TABELLEN-RENDERING
+    // 5. LIVE-KALKULATION & LV-RENDERING
     // =========================================================================
     function recalculateAll(notify = false) {
       const rateMonteur = parseFloat(document.getElementById('rateMonteur').value) || 68;
@@ -1014,11 +1579,7 @@ Beachte folgende Kalkulationsregeln:
 
       state.offerItems.forEach(item => {
         if (item.category === 'Lohn') {
-          if (item.role === 'helfer') {
-            item.unitPrice = rateHelfer;
-          } else {
-            item.unitPrice = rateMonteur;
-          }
+          item.unitPrice = item.role === 'helfer' ? rateHelfer : rateMonteur;
         }
       });
 
@@ -1037,7 +1598,7 @@ Beachte folgende Kalkulationsregeln:
       });
 
       renderAll();
-      showToast(`Materialaufschlag (${markup} %) auf alle Materialpositionen angewendet.`);
+      showToast(`Materialaufschlag (${markup} %) angewendet.`);
     }
 
     function renderAll() {
@@ -1045,6 +1606,7 @@ Beachte folgende Kalkulationsregeln:
       document.getElementById('hintMarkup').textContent = document.getElementById('materialMarkup').value || '15';
       renderOfferTable();
       renderWholesaleList();
+      renderToolsList();
       updateKPIsAndTotals();
       renderLetterPreview();
       lucide.createIcons();
@@ -1055,47 +1617,47 @@ Beachte folgende Kalkulationsregeln:
       tbody.innerHTML = '';
 
       if (!state.offerItems.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400 text-sm">Noch keine Positionen vorhanden. Klicken Sie links auf „Angebot & Materialliste generieren“.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400 text-sm">Noch keine Positionen vorhanden.</td></tr>`;
         return;
       }
 
       state.offerItems.forEach((item, idx) => {
         const lineTotal = (parseFloat(item.qty) || 0) * (parseFloat(item.unitPrice) || 0);
         const catBadge = item.category === 'Material'
-          ? 'bg-blue-50 text-shk-blue border-blue-200'
+          ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
           : item.category === 'Lohn'
-            ? 'bg-orange-50 text-shk-orange border-orange-200'
-            : 'bg-slate-100 text-slate-700 border-slate-200';
+            ? 'bg-orange-500/15 text-orange-300 border-orange-500/30'
+            : 'bg-slate-800 text-slate-300 border-slate-600';
 
         const tr = document.createElement('tr');
-        tr.className = 'hover:bg-slate-50/90 transition align-top';
+        tr.className = 'hover:bg-slate-800/40 transition align-top';
         tr.innerHTML = `
-          <td class="py-3 px-3 font-bold text-slate-500 text-xs pt-4">${idx + 1}.0</td>
+          <td class="py-3 px-3 font-bold text-slate-400 text-xs pt-4 font-mono">${idx + 1}.0</td>
           <td class="py-2.5 px-3">
-            <input type="text" value="${escapeHtml(item.title)}" onchange="updateOfferField(${idx}, 'title', this.value)" class="w-full font-semibold text-slate-900 text-xs sm:text-sm bg-transparent border border-transparent hover:border-slate-300 focus:border-shk-blue focus:bg-white rounded-lg px-2 py-1 focus:outline-none" />
-            <textarea rows="2" onchange="updateOfferField(${idx}, 'description', this.value)" class="w-full text-xs text-slate-500 bg-transparent border border-transparent hover:border-slate-300 focus:border-shk-blue focus:bg-white rounded-lg px-2 py-1 mt-0.5 focus:outline-none resize-none">${escapeHtml(item.description)}</textarea>
+            <input type="text" value="${escapeHtml(item.title)}" onchange="updateOfferField(${idx}, 'title', this.value)" class="w-full font-semibold text-white text-xs sm:text-sm bg-transparent border border-transparent hover:border-slate-600 focus:border-sky-400 focus:bg-slate-900 rounded-lg px-2 py-1 focus:outline-none" />
+            <textarea rows="2" onchange="updateOfferField(${idx}, 'description', this.value)" class="w-full text-xs text-slate-400 bg-transparent border border-transparent hover:border-slate-600 focus:border-sky-400 focus:bg-slate-900 rounded-lg px-2 py-1 mt-0.5 focus:outline-none resize-none">${escapeHtml(item.description)}</textarea>
           </td>
           <td class="py-3 px-3">
             <select onchange="updateOfferCategory(${idx}, this.value)" class="w-full text-xs font-semibold rounded-lg border px-2 py-1.5 ${catBadge} focus:outline-none">
-              <option value="Material" ${item.category === 'Material' ? 'selected' : ''}>Material</option>
-              <option value="Lohn" ${item.category === 'Lohn' ? 'selected' : ''}>Lohn</option>
-              <option value="Pauschale" ${item.category === 'Pauschale' ? 'selected' : ''}>Pauschale</option>
+              <option value="Material" class="bg-slate-900" ${item.category === 'Material' ? 'selected' : ''}>Material</option>
+              <option value="Lohn" class="bg-slate-900" ${item.category === 'Lohn' ? 'selected' : ''}>Lohn</option>
+              <option value="Pauschale" class="bg-slate-900" ${item.category === 'Pauschale' ? 'selected' : ''}>Pauschale</option>
             </select>
           </td>
           <td class="py-3 px-3">
-            <input type="number" step="0.5" min="0" value="${item.qty}" onchange="updateOfferField(${idx}, 'qty', parseFloat(this.value) || 0)" class="w-full text-right text-xs sm:text-sm font-medium bg-slate-50 border border-slate-200 focus:border-shk-blue focus:bg-white rounded-lg px-2 py-1.5 focus:outline-none" />
+            <input type="number" step="0.5" min="0" value="${item.qty}" onchange="updateOfferField(${idx}, 'qty', parseFloat(this.value) || 0)" class="w-full text-right text-xs sm:text-sm font-mono glass-input rounded-lg px-2 py-1.5" />
           </td>
           <td class="py-3 px-3">
-            <input type="text" value="${escapeHtml(item.unit)}" onchange="updateOfferField(${idx}, 'unit', this.value)" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 focus:border-shk-blue focus:bg-white rounded-lg px-2 py-1.5 focus:outline-none" />
+            <input type="text" value="${escapeHtml(item.unit)}" onchange="updateOfferField(${idx}, 'unit', this.value)" class="w-full text-xs font-medium glass-input rounded-lg px-2 py-1.5" />
           </td>
           <td class="py-3 px-3">
-            <input type="number" step="0.05" min="0" value="${Number(item.unitPrice).toFixed(2)}" onchange="updateOfferPrice(${idx}, parseFloat(this.value) || 0)" class="w-full text-right text-xs sm:text-sm font-medium bg-slate-50 border border-slate-200 focus:border-shk-blue focus:bg-white rounded-lg px-2 py-1.5 focus:outline-none" />
+            <input type="number" step="0.05" min="0" value="${Number(item.unitPrice).toFixed(2)}" onchange="updateOfferPrice(${idx}, parseFloat(this.value) || 0)" class="w-full text-right text-xs sm:text-sm font-mono glass-input rounded-lg px-2 py-1.5" />
           </td>
-          <td class="py-3 px-3 text-right font-bold text-slate-900 text-xs sm:text-sm pt-4 whitespace-nowrap">
+          <td class="py-3 px-3 text-right font-bold text-white text-xs sm:text-sm pt-4 whitespace-nowrap font-mono">
             ${formatCurrency(lineTotal)}
           </td>
           <td class="py-3 px-2 text-center pt-3.5 no-print">
-            <button type="button" onclick="deleteOfferRow(${idx})" title="Position löschen" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition">
+            <button type="button" onclick="deleteOfferRow(${idx})" title="Position löschen" class="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition">
               <i data-lucide="trash-2" class="w-4 h-4"></i>
             </button>
           </td>
@@ -1107,8 +1669,10 @@ Beachte folgende Kalkulationsregeln:
     function updateOfferField(idx, field, value) {
       if (!state.offerItems[idx]) return;
       state.offerItems[idx][field] = value;
+      renderOfferTable();
       updateKPIsAndTotals();
       renderLetterPreview();
+      lucide.createIcons();
     }
 
     function updateOfferPrice(idx, newUnitPrice) {
@@ -1154,7 +1718,7 @@ Beachte folgende Kalkulationsregeln:
       showToast('Position entfernt.', 'info');
     }
 
-    function updateKPIsAndTotals() {
+    function getCalculatedTotals() {
       const vatRate = parseFloat(document.getElementById('vatRate').value) || 0;
       let netTotal = 0;
       let ekTotal = 0;
@@ -1166,17 +1730,12 @@ Beachte folgende Kalkulationsregeln:
         const vk = parseFloat(item.unitPrice) || 0;
         const ek = typeof item.ekPrice === 'number' ? item.ekPrice : vk * 0.75;
 
-        const rowNet = qty * vk;
-        const rowEk = qty * ek;
-
-        netTotal += rowNet;
-        ekTotal += rowEk;
+        netTotal += qty * vk;
+        ekTotal += qty * ek;
 
         if (item.category === 'Lohn') {
-          laborTotal += rowNet;
-          if (item.unit.toLowerCase().includes('std')) {
-            totalHours += qty;
-          }
+          laborTotal += qty * vk;
+          if (item.unit.toLowerCase().includes('std')) totalHours += qty;
         }
       });
 
@@ -1185,31 +1744,34 @@ Beachte folgende Kalkulationsregeln:
       const marginAmount = Math.max(0, netTotal - ekTotal);
       const marginPercent = netTotal > 0 ? Math.round((marginAmount / netTotal) * 100) : 0;
 
-      // KPI-Karten aktualisieren
-      document.getElementById('kpiNetTotal').textContent = formatCurrency(netTotal);
+      return { vatRate, netTotal, vatAmount, grossTotal, laborTotal, totalHours, marginAmount, marginPercent };
+    }
+
+    function updateKPIsAndTotals() {
+      const t = getCalculatedTotals();
+
+      document.getElementById('kpiNetTotal').textContent = formatCurrency(t.netTotal);
       document.getElementById('kpiPosCount').textContent = `${state.offerItems.length} Positionen`;
-      document.getElementById('kpiGrossTotal').textContent = formatCurrency(grossTotal);
-      document.getElementById('kpiVatLabel').textContent = vatRate > 0 ? `inkl. ${vatRate} % MwSt.` : '0 % MwSt. (Steuerbefreit)';
-      document.getElementById('kpiLaborTotal').textContent = formatCurrency(laborTotal);
-      document.getElementById('kpiHoursLabel').textContent = `${totalHours.toFixed(1).replace('.', ',')} Std. kalkuliert`;
-      document.getElementById('kpiMarginTotal').textContent = formatCurrency(marginAmount);
-      document.getElementById('kpiMarginPercent').textContent = `ca. ${marginPercent} % Deckungsbeitrag`;
+      document.getElementById('kpiGrossTotal').textContent = formatCurrency(t.grossTotal);
+      document.getElementById('kpiVatLabel').textContent = t.vatRate > 0 ? `inkl. ${t.vatRate} % MwSt.` : '0 % MwSt.';
+      document.getElementById('kpiLaborTotal').textContent = formatCurrency(t.laborTotal);
+      document.getElementById('kpiHoursLabel').textContent = `${t.totalHours.toFixed(1).replace('.', ',')} Std. kalkuliert`;
+      document.getElementById('kpiMarginTotal').textContent = formatCurrency(t.marginAmount);
+      document.getElementById('kpiMarginPercent').textContent = `ca. ${t.marginPercent} % Deckungsbeitrag`;
 
-      // Summenblock im Angebot
-      document.getElementById('sumNet').textContent = formatCurrency(netTotal);
-      document.getElementById('sumVatText').textContent = `zzgl. ${vatRate} % MwSt.:`;
-      document.getElementById('sumVat').textContent = formatCurrency(vatAmount);
-      document.getElementById('sumGross').textContent = formatCurrency(grossTotal);
+      document.getElementById('sumNet').textContent = formatCurrency(t.netTotal);
+      document.getElementById('sumVatText').textContent = `zzgl. ${t.vatRate} % MwSt.:`;
+      document.getElementById('sumVat').textContent = formatCurrency(t.vatAmount);
+      document.getElementById('sumGross').textContent = formatCurrency(t.grossTotal);
 
-      // Druckdokument-Summen
-      document.getElementById('docNet').textContent = formatCurrency(netTotal);
-      document.getElementById('docVatLabel').textContent = `zzgl. ${vatRate} % MwSt.:`;
-      document.getElementById('docVat').textContent = formatCurrency(vatAmount);
-      document.getElementById('docGross').textContent = formatCurrency(grossTotal);
+      document.getElementById('docNet').textContent = formatCurrency(t.netTotal);
+      document.getElementById('docVatLabel').textContent = `zzgl. ${t.vatRate} % MwSt.:`;
+      document.getElementById('docVat').textContent = formatCurrency(t.vatAmount);
+      document.getElementById('docGross').textContent = formatCurrency(t.grossTotal);
     }
 
     // =========================================================================
-    // 5. GROSSHANDELS-MATERIALLISTE & EXPORT
+    // 6. GROSSHANDELS-MATERIALLISTE & EXPORT
     // =========================================================================
     function renderWholesaleList() {
       const container = document.getElementById('wholesaleContainer');
@@ -1222,11 +1784,10 @@ Beachte folgende Kalkulationsregeln:
       stats.textContent = `${checkedCount} / ${total} auf Lager/Sprinter`;
 
       if (!total) {
-        container.innerHTML = `<div class="py-8 text-center text-slate-400 text-sm border border-dashed border-slate-300 rounded-xl">Keine Materialliste vorhanden.</div>`;
+        container.innerHTML = `<div class="py-8 text-center text-slate-400 text-sm border border-dashed border-slate-700 rounded-xl">Keine Materialliste vorhanden.</div>`;
         return;
       }
 
-      // Nach Gruppe sortieren
       const groups = {};
       state.wholesaleItems.forEach((item, index) => {
         const g = item.group || 'Allgemeines Installationsmaterial';
@@ -1237,18 +1798,18 @@ Beachte folgende Kalkulationsregeln:
       container.innerHTML = '';
       Object.entries(groups).forEach(([groupName, items]) => {
         const card = document.createElement('div');
-        card.className = 'border border-slate-200 rounded-xl overflow-hidden';
+        card.className = 'border border-slate-700/80 rounded-xl overflow-hidden bg-slate-900/50';
 
         let rowsHtml = items.map(item => `
-          <div class="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-slate-100 ${item.checked ? 'bg-slate-50/80 text-slate-400 line-through' : 'bg-white text-slate-800'}">
+          <div class="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-slate-800 ${item.checked ? 'bg-slate-900/90 text-slate-500 line-through' : 'text-slate-200'}">
             <label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
-              <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleWholesaleCheck(${item._index})" class="w-4 h-4 rounded text-shk-blue focus:ring-shk-blue cursor-pointer shrink-0" />
-              <input type="text" value="${escapeHtml(item.name)}" onchange="updateWholesaleItem(${item._index}, 'name', this.value)" class="w-full text-xs sm:text-sm bg-transparent border border-transparent hover:border-slate-300 focus:border-shk-blue focus:bg-white rounded px-1.5 py-0.5 focus:outline-none ${item.checked ? 'line-through text-slate-400' : ''}" />
+              <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleWholesaleCheck(${item._index})" class="w-4 h-4 rounded accent-sky-500 cursor-pointer shrink-0" />
+              <input type="text" value="${escapeHtml(item.name)}" onchange="updateWholesaleItem(${item._index}, 'name', this.value)" class="w-full text-xs sm:text-sm bg-transparent border border-transparent hover:border-slate-600 focus:border-sky-400 focus:bg-slate-900 rounded px-1.5 py-0.5 focus:outline-none ${item.checked ? 'line-through text-slate-500' : 'text-slate-100'}" />
             </label>
             <div class="flex items-center gap-1.5 shrink-0">
-              <input type="number" step="0.5" min="0" value="${item.qty}" onchange="updateWholesaleItem(${item._index}, 'qty', parseFloat(this.value) || 0)" class="w-16 text-right text-xs font-bold bg-slate-50 border border-slate-200 rounded-lg px-2 py-1" />
-              <input type="text" value="${escapeHtml(item.unit)}" onchange="updateWholesaleItem(${item._index}, 'unit', this.value)" class="w-14 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-2 py-1" />
-              <button type="button" onclick="deleteWholesaleRow(${item._index})" class="p-1 text-slate-400 hover:text-red-600 rounded">
+              <input type="number" step="0.5" min="0" value="${item.qty}" onchange="updateWholesaleItem(${item._index}, 'qty', parseFloat(this.value) || 0)" class="w-16 text-right text-xs font-bold font-mono glass-input rounded-lg px-2 py-1" />
+              <input type="text" value="${escapeHtml(item.unit)}" onchange="updateWholesaleItem(${item._index}, 'unit', this.value)" class="w-14 text-xs font-medium glass-input rounded-lg px-2 py-1" />
+              <button type="button" onclick="deleteWholesaleRow(${item._index})" class="p-1 text-slate-500 hover:text-red-400 rounded">
                 <i data-lucide="x" class="w-4 h-4"></i>
               </button>
             </div>
@@ -1256,9 +1817,9 @@ Beachte folgende Kalkulationsregeln:
         `).join('');
 
         card.innerHTML = `
-          <div class="bg-slate-100/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center justify-between">
+          <div class="bg-slate-800/80 px-4 py-2 text-xs font-bold uppercase tracking-wider text-sky-300 flex items-center justify-between">
             <span>${escapeHtml(groupName)}</span>
-            <span class="text-[11px] font-medium text-slate-500">${items.length} Pos.</span>
+            <span class="text-[11px] font-medium text-slate-400">${items.length} Pos.</span>
           </div>
           <div>${rowsHtml}</div>
         `;
@@ -1302,28 +1863,29 @@ Beachte folgende Kalkulationsregeln:
         showToast('Alle Artikel sind bereits abgehakt!', 'info');
         return;
       }
-
       const lines = [
         `BESTELLUNG / KOMMISSION: ${customer}`,
         `--------------------------------------------------`,
         ...openItems.map(i => `[ ] ${i.qty} ${i.unit} – ${i.name} (${i.group})`)
       ];
-      copyToClipboardFallback(lines.join('\n'), 'Offene Großhandels-Bestellliste in Zwischenablage kopiert!');
+      copyToClipboardFallback(lines.join('
+'), 'Großhandels-Bestellliste kopiert!');
     }
 
     function downloadWholesaleCSV() {
       const openItems = state.wholesaleItems.filter(i => !i.checked);
       if (!openItems.length) {
-        showToast('Keine offenen Artikel für den Export vorhanden.', 'info');
+        showToast('Keine offenen Artikel für Export vorhanden.', 'info');
         return;
       }
-
-      const csvHeader = "Baugruppe;Artikelbezeichnung;Menge;Einheit\n";
+      const csvHeader = "Baugruppe;Artikelbezeichnung;Menge;Einheit
+";
       const csvRows = openItems.map(i =>
         `"${i.group.replace(/"/g, '""')}";"${i.name.replace(/"/g, '""')}";"${String(i.qty).replace('.', ',')}";"${i.unit}"`
-      ).join('\n');
+      ).join('
+');
 
-      const blob = new Blob(["\uFEFF" + csvHeader + csvRows], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob(["﻿" + csvHeader + csvRows], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -1332,20 +1894,394 @@ Beachte folgende Kalkulationsregeln:
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast('CSV-Datei für Großhandels-Import heruntergeladen.');
+      showToast('CSV-Bestellliste heruntergeladen.');
     }
 
     // =========================================================================
-    // 6. KUNDEN-ANSCHREIBEN, KOPIEREN & DRUCKANSICHT
+    // 7. WERKZEUGLISTE, MITARBEITER-EINSATZ & KALENDER (.ICS / GOOGLE)
+    // =========================================================================
+    function renderToolsList() {
+      const container = document.getElementById('toolsListContainer');
+      const badge = document.getElementById('toolsBadge');
+      if (!container) return;
+
+      badge.textContent = state.toolsList.length;
+
+      if (!state.toolsList.length) {
+        container.innerHTML = `<div class="col-span-2 py-6 text-center text-slate-400 text-xs border border-dashed border-slate-700 rounded-xl">Noch keine Spezialgeräte hinterlegt.</div>`;
+        return;
+      }
+
+      container.innerHTML = state.toolsList.map((tool, idx) => `
+        <div class="flex items-center justify-between gap-2 p-3 rounded-xl border ${tool.checked ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-slate-900/70 border-slate-700/80'}">
+          <label class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
+            <input type="checkbox" ${tool.checked ? 'checked' : ''} onchange="toggleToolCheck(${idx})" class="w-4 h-4 rounded accent-emerald-500 shrink-0" />
+            <div class="min-w-0">
+              <div class="text-xs font-semibold ${tool.checked ? 'text-emerald-200' : 'text-white'} truncate">${escapeHtml(tool.name)}</div>
+              <div class="text-[10px] text-slate-400">${escapeHtml(tool.category)}</div>
+            </div>
+          </label>
+          <button type="button" onclick="deleteToolItem(${idx})" class="p-1 text-slate-500 hover:text-red-400">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function toggleToolCheck(idx) {
+      state.toolsList[idx].checked = !state.toolsList[idx].checked;
+      renderToolsList();
+      lucide.createIcons();
+    }
+
+    function addToolItem() {
+      state.toolsList.push({
+        name: "Zusätzliches Prüf- / Spezialgerät",
+        category: "Sprinter-Beladung",
+        checked: false
+      });
+      renderToolsList();
+      lucide.createIcons();
+      showToast('Gerät zur Sprinter-Checkliste hinzugefügt.');
+    }
+
+    function deleteToolItem(idx) {
+      state.toolsList.splice(idx, 1);
+      renderToolsList();
+      lucide.createIcons();
+    }
+
+    function buildCalendarEventDetails() {
+      const customer = document.getElementById('customerName').value || 'SHK Baustelle';
+      const monteur = document.getElementById('assignedMonteur').value;
+      const helper = document.getElementById('assignedHelper').value;
+      const startVal = document.getElementById('plannedStartDate').value;
+      const t = getCalculatedTotals();
+      const durationHours = Math.max(2, Math.ceil(t.totalHours || 4));
+
+      const startDate = startVal ? new Date(startVal) : new Date(Date.now() + 86400000 * 3);
+      const endDate = new Date(startDate.getTime() + durationHours * 3600000);
+
+      const toolsText = state.toolsList.map(tool => `- ${tool.name}`).join('\n');
+      const matText = state.wholesaleItems.filter(i => !i.checked).slice(0, 6).map(m => `- ${m.qty} ${m.unit} ${m.name}`).join('\n');
+
+      const description = `Monteur: ${monteur}\nUnterstützung: ${helper}\nKalkulierte Stunden: ${t.totalHours} Std.\n\nBENÖTIGTE GERÄTE:\n${toolsText}\n\nMATERIAL-KOMMISSION:\n${matText}`;
+
+      return {
+        title: `SHK Einsatz: ${customer.split(',')[0]}`,
+        location: customer,
+        startDate,
+        endDate,
+        description
+      };
+    }
+
+    function downloadICSFile() {
+      const ev = buildCalendarEventDetails();
+      const formatICSDate = (d) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+
+      const icsContent = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//SHK AI Co-Pilot//Einsatzplanung//DE',
+        'BEGIN:VEVENT',
+        `UID:shk-${Date.now()}@shk-copilot.local`,
+        `DTSTAMP:${formatICSDate(new Date())}`,
+        `DTSTART:${formatICSDate(ev.startDate)}`,
+        `DTEND:${formatICSDate(ev.endDate)}`,
+        `SUMMARY:${ev.title}`,
+        `LOCATION:${ev.location}`,
+        `DESCRIPTION:${ev.description}`,
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('
+');
+
+      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SHK-Einsatzplan_${new Date().toISOString().slice(0, 10)}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Kalender-Termin (.ics) inklusive Werkzeugliste heruntergeladen!');
+    }
+
+    function openGoogleCalendar() {
+      const ev = buildCalendarEventDetails();
+      const fmt = (d) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(ev.title)}&dates=${fmt(ev.startDate)}/${fmt(ev.endDate)}&details=${encodeURIComponent(ev.description.replace(/\n/g, '
+'))}&location=${encodeURIComponent(ev.location)}`;
+      window.open(url, '_blank');
+    }
+
+    // =========================================================================
+    // 8. 1-CLICK FREIGABE, AUTO-E-MAIL & STATISTIK-TRACKING PIPELINE
+    // =========================================================================
+    function openApprovalModal() {
+      const customer = document.getElementById('customerName').value.trim() || 'Auftraggeber';
+      const email = document.getElementById('customerEmail').value.trim();
+      const company = document.getElementById('companyName').value.trim() || 'Meisterbetrieb SHK';
+      const t = getCalculatedTotals();
+
+      document.getElementById('modalCustomerName').value = customer;
+      document.getElementById('modalCustomerEmail').value = email;
+      document.getElementById('modalEmailSubject').value = `Ihr Angebot für SHK-Arbeiten – ${company}`;
+      document.getElementById('modalTotalSummary').textContent = `${formatCurrency(t.grossTotal)} Brutto (${formatCurrency(t.netTotal)} Netto)`;
+      document.getElementById('modalPosSummary').textContent = `${state.offerItems.length} Leistungspositionen`;
+
+      document.getElementById('approvalModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeApprovalModal() {
+      document.getElementById('approvalModal').classList.add('hidden');
+    }
+
+    async function dispatchOfferEmail(openMailClient = false) {
+      const customer = document.getElementById('modalCustomerName').value.trim() || 'Kunde';
+      const email = document.getElementById('modalCustomerEmail').value.trim();
+      const subject = document.getElementById('modalEmailSubject').value.trim();
+      const webhookUrl = document.getElementById('webhookUrl').value.trim();
+
+      if (!email || !email.includes('@')) {
+        showToast('Bitte gib eine gültige Kunden-E-Mail-Adresse ein.', 'error');
+        return;
+      }
+
+      document.getElementById('customerName').value = customer;
+      document.getElementById('customerEmail').value = email;
+      detectCustomerEmail();
+
+      const t = getCalculatedTotals();
+      const offerId = `ANG-2026-${Math.floor(107 + Math.random() * 890)}`;
+      const todayStr = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+      // Pipeline-Eintrag anlegen oder aktualisieren
+      const newEntry = {
+        id: offerId,
+        date: todayStr,
+        customer: customer.split(',')[0],
+        email: email,
+        netAmount: t.netTotal,
+        status: "Versendet",
+        replyNote: "Freigegeben & per Mail zugestellt",
+        nextStep: "Wartet auf Kunden-Rückmeldung"
+      };
+
+      pipeline.unshift(newEntry);
+      savePipelineStorage();
+      updateWorkflowStatusUI("Versendet");
+      closeApprovalModal();
+
+      // Optionaler Webhook-Call (für n8n / Make / Netlify Functions)
+      if (webhookUrl) {
+        try {
+          await fetch(webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              event: 'offer_approved_and_sent',
+              offerId,
+              customer,
+              email,
+              subject,
+              netTotal: t.netTotal,
+              grossTotal: t.grossTotal,
+              offerItems: state.offerItems,
+              wholesaleItems: state.wholesaleItems,
+              toolsList: state.toolsList,
+              coverLetter: document.getElementById('coverLetterText').value
+            })
+          });
+          showToast(`Angebot ${offerId} freigegeben & an Auto-Mail-Webhook übergeben!`);
+        } catch (e) {
+          showToast(`Angebot ${offerId} in Statistik erfasst (Webhook nicht erreichbar).`, 'info');
+        }
+      } else {
+        showToast(`Angebot ${offerId} freigegeben, an ${email} versendet & in Statistik erfasst!`);
+      }
+
+      if (openMailClient) {
+        const bodyText = `${document.getElementById('coverLetterText').value}
+
+Angebotssumme Netto: ${formatCurrency(t.netTotal)}
+Angebotssumme Brutto: ${formatCurrency(t.grossTotal)}`;
+        window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+      }
+
+      switchTab('stats');
+    }
+
+    function simulateCustomerAcceptance() {
+      if (!pipeline.length) return;
+      pipeline[0].status = "Angenommen";
+      pipeline[0].replyNote = "Kunde hat per E-Mail zugesagt!";
+      pipeline[0].nextStep = "Material bestellt • Werkzeug & Kalender bereit";
+      savePipelineStorage();
+      updateWorkflowStatusUI("Angenommen");
+      renderPipelineStats();
+      showToast('Kundenzusage erfasst! Materialbestellung, Werkzeugliste & Kalender wurden aktiviert.');
+      switchTab('planning');
+    }
+
+    function updateWorkflowStatusUI(status) {
+      state.currentStatus = status;
+      const pill = document.getElementById('currentOfferStatusPill');
+      const step2Icon = document.getElementById('step2Icon');
+      const step2Action = document.getElementById('step2Action');
+      const step3Icon = document.getElementById('step3Icon');
+      const step3Action = document.getElementById('step3Action');
+
+      if (status === 'Versendet') {
+        pill.textContent = 'Freigegeben & Versendet';
+        pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40';
+        step2Icon.className = 'w-4 h-4 text-emerald-400';
+        step2Action.textContent = 'Versendet ✓';
+        step2Action.className = 'text-emerald-400 font-bold';
+      } else if (status === 'Angenommen') {
+        pill.textContent = 'Auftrag erteilt ✓';
+        pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        step2Icon.className = 'w-4 h-4 text-emerald-400';
+        step2Action.textContent = 'Versendet ✓';
+        step3Icon.className = 'w-4 h-4 text-emerald-400';
+        step3Action.textContent = 'Planung aktiv &rarr;';
+        step3Action.onclick = () => switchTab('planning');
+      } else {
+        pill.textContent = 'Entwurf bereit';
+        pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        step2Icon.className = 'w-4 h-4 text-amber-400';
+        step2Action.textContent = 'Jetzt prüfen &rarr;';
+        step3Icon.className = 'w-4 h-4 text-slate-500';
+        step3Action.textContent = 'Zusage simulieren';
+        step3Action.onclick = simulateCustomerAcceptance;
+      }
+    }
+
+    // =========================================================================
+    // 9. STATISTIK-COCKPIT & PIPELINE PERSISTENZ
+    // =========================================================================
+    function initPipelineStorage() {
+      try {
+        const saved = localStorage.getItem('shk_copilot_pipeline_v1');
+        pipeline = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(DEFAULT_PIPELINE));
+      } catch (e) {
+        pipeline = JSON.parse(JSON.stringify(DEFAULT_PIPELINE));
+      }
+      renderPipelineStats();
+    }
+
+    function savePipelineStorage() {
+      try {
+        localStorage.setItem('shk_copilot_pipeline_v1', JSON.stringify(pipeline));
+      } catch (e) {}
+      renderPipelineStats();
+    }
+
+    function resetDemoPipeline() {
+      pipeline = JSON.parse(JSON.stringify(DEFAULT_PIPELINE));
+      savePipelineStorage();
+      showToast('Demo-Statistik zurückgesetzt.', 'info');
+    }
+
+    function markPipelineRowWon(idx) {
+      if (!pipeline[idx]) return;
+      pipeline[idx].status = "Angenommen";
+      pipeline[idx].replyNote = "Auftragserteilung eingegangen";
+      pipeline[idx].nextStep = "Material bestellen & Kalender planen";
+      savePipelineStorage();
+      showToast(`Auftrag "${pipeline[idx].customer}" als gewonnen verbucht – Einsatzplanung geöffnet!`);
+      switchTab('planning');
+    }
+
+    function markPipelineRowLost(idx) {
+      if (!pipeline[idx]) return;
+      pipeline[idx].status = "Abgelehnt";
+      pipeline[idx].replyNote = "Absage / Mitbewerber";
+      pipeline[idx].nextStep = "Archiviert";
+      savePipelineStorage();
+      showToast('Status auf Abgelehnt gesetzt.', 'info');
+    }
+
+    function renderPipelineStats() {
+      const total = pipeline.length;
+      const wonItems = pipeline.filter(p => p.status === 'Angenommen');
+      const openItems = pipeline.filter(p => p.status === 'Versendet');
+
+      const winRate = total > 0 ? Math.round((wonItems.length / total) * 100) : 0;
+      const wonVolume = wonItems.reduce((acc, item) => acc + (item.netAmount || 0), 0);
+      const openVolume = openItems.reduce((acc, item) => acc + (item.netAmount || 0), 0);
+
+      document.getElementById('statWinRate').textContent = `${winRate} %`;
+      document.getElementById('headerWinRate').textContent = `${winRate}%`;
+      document.getElementById('headerActiveCount').textContent = `${openItems.length}`;
+      document.getElementById('statWonVolume').textContent = formatCurrency(wonVolume);
+      document.getElementById('statOpenVolume').textContent = formatCurrency(openVolume);
+      document.getElementById('statTotalOffers').textContent = `${total}`;
+
+      const tbody = document.getElementById('pipelineTableBody');
+      if (!tbody) return;
+
+      tbody.innerHTML = pipeline.map((row, idx) => {
+        const statusBadge = row.status === 'Angenommen'
+          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+          : row.status === 'Abgelehnt'
+            ? 'bg-red-500/20 text-red-300 border-red-500/40'
+            : 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-3 px-3 font-mono text-slate-400 whitespace-nowrap">
+              <div class="font-bold text-slate-200">${escapeHtml(row.id)}</div>
+              <div class="text-[11px]">${escapeHtml(row.date)}</div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="font-bold text-white">${escapeHtml(row.customer)}</div>
+              <div class="text-[11px] font-mono text-slate-400">${escapeHtml(row.email)}</div>
+            </td>
+            <td class="py-3 px-3 text-right font-mono font-bold text-white whitespace-nowrap">
+              ${formatCurrency(row.netAmount)}
+            </td>
+            <td class="py-3 px-3">
+              <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold border ${statusBadge}">
+                ${escapeHtml(row.status)}
+              </span>
+              <div class="text-[11px] text-slate-400 mt-1">${escapeHtml(row.replyNote)}</div>
+            </td>
+            <td class="py-3 px-3 text-right whitespace-nowrap">
+              ${row.status === 'Versendet' ? `
+                <div class="inline-flex gap-1.5">
+                  <button type="button" onclick="markPipelineRowWon(${idx})" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition">
+                    Zusage &rarr; Planen
+                  </button>
+                  <button type="button" onclick="markPipelineRowLost(${idx})" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] transition">
+                    Absage
+                  </button>
+                </div>
+              ` : `
+                <span class="text-[11px] text-slate-300 font-medium">${escapeHtml(row.nextStep)}</span>
+              `}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 10. KUNDEN-ANSCHREIBEN, KOPIEREN & DIN-A4 DRUCKANSICHT
     // =========================================================================
     function renderLetterPreview() {
       const company = document.getElementById('companyName').value || 'Meisterbetrieb Haustechnik GmbH';
       const customer = document.getElementById('customerName').value || 'Auftraggeber';
+      const email = document.getElementById('customerEmail').value || '';
       const letterText = document.getElementById('coverLetterText').value;
       state.coverLetter = letterText;
 
       document.getElementById('docCompanyHeader').textContent = company;
       document.getElementById('docCustomerBlock').textContent = customer;
+      document.getElementById('docCustomerEmailBlock').textContent = email ? `E-Mail: ${email}` : '';
       document.getElementById('docLetterBody').textContent = letterText;
 
       const docBody = document.getElementById('docTableBody');
@@ -1374,9 +2310,7 @@ Beachte folgende Kalkulationsregeln:
 
     function printOfferDocument() {
       switchTab('letter');
-      setTimeout(() => {
-        window.print();
-      }, 150);
+      setTimeout(() => window.print(), 150);
     }
 
     function copyToClipboardFallback(text, successMsg) {
