@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SHK Angebots- & Materiallisten-Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            shk: {
+              blue: '#0F4C81',
+              blueDark: '#0A355C',
+              blueLight: '#EBF3FA',
+              orange: '#EA580C',
+              orangeHover: '#C2410C',
+              slate: '#1E293B',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F1F5F9;
+      color: #0F172A;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    /* Clean Print Styles for Offer PDF Export */
+    @media print {
+      body {
+        background: #FFFFFF !important;
+        color: #000000 !important;
+        font-size: 11pt;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .print-container {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+      table {
+        page-break-inside: auto;
+      }
+      tr {
+        page-break-inside: avoid;
+        page-break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast / Message Box (ersetzt alert()) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+  <!-- Top Navigation & Betriebs-Einstellungen -->
+  <header class="bg-shk-slate text-white shadow-md sticky top-0 z-30 no-print">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-shk-blue flex items-center justify-center border border-blue-400/30 shadow-inner">
+          <i data-lucide="flame" class="w-6 h-6 text-shk-orange"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight">SHK Kalkulations- & Angebots-Assistent</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-shk-orange/20 text-orange-300 border border-orange-500/30">
+              KI-Workflow
+            </span>
+          </div>
+          <p class="text-xs text-slate-300">Vom Ortstermin-Stichpunkt zum fertigen Angebot &amp; Großhandels-Warenkorb</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="toggleSettingsBtn" onclick="toggleSettingsPanel()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-medium transition">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-shk-orange"></i>
+          <span>Stundensätze &amp; Kalkulation</span>
+          <i id="settingsChevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Einklappbare Betriebs-Einstellungen -->
+    <div id="settingsPanel" class="bg-slate-900 border-t border-slate-700/80 transition-all">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 items-end">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Stundensatz Monteur (Netto)</label>
+            <div class="relative">
+              <input type="number" id="rateMonteur" value="68.00" step="0.50" min="0" onchange="recalculateAll()" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-shk-orange pr-8" />
+              <span class="absolute right-3 top-2 text-slate-400 text-sm">€</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Stundensatz Helfer / Azubi (Netto)</label>
+            <div class="relative">
+              <input type="number" id="rateHelfer" value="42.00" step="0.50" min="0" onchange="recalculateAll()" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-shk-orange pr-8" />
+              <span class="absolute right-3 top-2 text-slate-400 text-sm">€</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Materialaufschlag auf EK (%)</label>
+            <div class="relative">
+              <input type="number" id="materialMarkup" value="15" step="1" min="0" max="200" onchange="applyMarkupToMaterials()" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-shk-orange pr-8" />
+              <span class="absolute right-3 top-2 text-slate-400 text-sm">%</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Umsatzsteuer (MwSt.)</label>
+            <select id="vatRate" onchange="renderAll()" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-shk-orange">
+              <option value="19" selected>19 % Regelsteuersatz</option>
+              <option value="0">0 % (§ 12 Abs. 3 UStG Solar/PV)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Eigener Betriebsname (für Briefkopf)</label>
+            <input type="text" id="companyName" value="Meisterbetrieb Haustechnik GmbH" oninput="renderLetterPreview()" class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-shk-orange" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hauptbereich: Split-Layout (Links Eingabe / Rechts Ergebnis-Tabs) -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- LINKE SPALTE: Auftrags-Eingabe & Presets -->
+    <section class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 flex flex-col gap-5 no-print">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-lg bg-shk-blueLight text-shk-blue flex items-center justify-center font-bold text-sm">1</span>
+          <h2 class="font-bold text-slate-800 text-base">Auftragsdaten &amp; Ortstermin</h2>
+        </div>
+        <span class="text-xs text-slate-400 font-medium">Eingabe</span>
+      </div>
+
+      <!-- Schnell-Beispiele (Presets) -->
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+          Schnell-Beispiele zum Testen laden:
+        </label>
+        <div class="grid grid-cols-1 gap-2">
+          <button type="button" onclick="loadPreset(0)" class="text-left p-3 rounded-xl border border-slate-200 hover:border-shk-blue hover:bg-shk-blueLight/40 transition group flex items-start gap-2.5">
+            <i data-lucide="flame" class="w-4 h-4 text-shk-orange mt-0.5 shrink-0"></i>
+            <div>
+              <div class="text-xs font-bold text-slate-800 group-hover:text-shk-blue">1. Brennwerttherme &amp; Heizkörper tauschen</div>
+              <div class="text-[11px] text-slate-500 line-clamp-1">Vaillant 22 J. alt, 2x Typ 22 HK im OG, Magnetitfilter, Abnahme</div>
+            </div>
+          </button>
+
+          <button type="button" onclick="loadPreset(1)" class="text-left p-3 rounded-xl border border-slate-200 hover:border-shk-blue hover:bg-shk-blueLight/40 transition group flex items-start gap-2.5">
+            <i data-lucide="droplets" class="w-4 h-4 text-shk-blue mt-0.5 shrink-0"></i>
+            <div>
+              <div class="text-xs font-bold text-slate-800 group-hover:text-shk-blue">2. Badsanierung Teilbereich (WC, Waschtisch)</div>
+              <div class="text-[11px] text-slate-500 line-clamp-1">Spülrandloses Wand-WC, Unterputz-Spülkasten, Waschtisch &amp; Armaturen</div>
+            </div>
+          </button>
+
+          <button type="button" onclick="loadPreset(2)" class="text-left p-3 rounded-xl border border-slate-200 hover:border-shk-blue hover:bg-shk-blueLight/40 transition group flex items-start gap-2.5">
+            <i data-lucide="gauge" class="w-4 h-4 text-emerald-600 mt-0.5 shrink-0"></i>
+            <div>
+              <div class="text-xs font-bold text-slate-800 group-hover:text-shk-blue">3. Fußbodenheizung spülen &amp; hydraulischer Abgleich</div>
+              <div class="text-[11px] text-slate-500 line-clamp-1">12 Heizkreise spülen, VDI 2035 Füllung, Heizkreisverteiler prüfen</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Kunden- & Objektdaten -->
+      <div class="space-y-3">
+        <div>
+          <label for="customerName" class="block text-xs font-semibold text-slate-700 mb-1">Kunde &amp; Objektadresse</label>
+          <input type="text" id="customerName" value="Familie Weber, Hafenstraße 12, 26506 Norden" oninput="renderLetterPreview()" placeholder="z. B. Familie Weber, Hafenstraße 12" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-shk-blue/20 focus:border-shk-blue" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="jobNotes" class="block text-xs font-semibold text-slate-700">Kunden-E-Mail oder Ortstermin-Stichpunkte</label>
+            <button type="button" onclick="document.getElementById('jobNotes').value=''" class="text-[11px] text-slate-400 hover:text-slate-600">Leeren</button>
+          </div>
+          <textarea id="jobNotes" rows="6" placeholder="Beschreibe kurz den Auftrag, Maße, Hersteller, Besonderheiten vor Ort..." class="w-full rounded-xl border border-slate-300 p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-shk-blue/20 focus:border-shk-blue">Alte Gastherme Vaillant (22 Jahre alt) im HWR gegen neue Brennwerttherme inkl. Abgassystem im Schacht tauschen. 2 Heizkörper im OG durch moderne Kompaktheizkörper Typ 22 (600x1000) ersetzen inkl. voreinstellbarer Thermostatventile. Schlammabscheider und Magnetitfilter im Rücklauf einbauen, Anlage nach VDI 2035 befüllen, Altgerät fachgerecht entsorgen und Inbetriebnahme / Einweisung durchführen.</textarea>
+        </div>
+      </div>
+
+      <!-- Generieren Button -->
+      <div class="pt-1">
+        <button id="generateBtn" type="button" onclick="generateOfferWithAI()" class="w-full py-3.5 px-5 rounded-xl bg-shk-orange hover:bg-shk-orangeHover active:scale-[0.99] text-white font-bold text-sm shadow-md shadow-orange-600/20 transition flex items-center justify-center gap-2.5">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+          <span id="generateBtnText">Angebot &amp; Materialliste generieren</span>
+        </button>
+        <p id="aiStatusHint" class="text-[11px] text-slate-500 text-center mt-2">
+          Erstellt automatisch LV-Positionen, Arbeitszeiten, Großhandelsliste (inkl. Kleinmaterial) &amp; Anschreiben.
+        </p>
+      </div>
+    </section>
+
+    <!-- RECHTE SPALTE: Ergebnis-Dashboard mit 3 Tabs -->
+    <section class="lg:col-span-8 flex flex-col gap-4 print-container">
+
+      <!-- KPI-Leiste oben -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 no-print">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm">
+          <div class="text-xs font-medium text-slate-500">Angebotssumme Netto</div>
+          <div id="kpiNetTotal" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">0,00 €</div>
+          <div id="kpiPosCount" class="text-[11px] text-slate-400 mt-0.5">0 Positionen</div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm">
+          <div class="text-xs font-medium text-slate-500">Gesamtsumme Brutto</div>
+          <div id="kpiGrossTotal" class="text-lg sm:text-xl font-extrabold text-shk-blue mt-1">0,00 €</div>
+          <div id="kpiVatLabel" class="text-[11px] text-slate-400 mt-0.5">inkl. 19 % MwSt.</div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm">
+          <div class="text-xs font-medium text-slate-500">Lohnanteil / Stunden</div>
+          <div id="kpiLaborTotal" class="text-lg sm:text-xl font-extrabold text-slate-800 mt-1">0,00 €</div>
+          <div id="kpiHoursLabel" class="text-[11px] text-slate-400 mt-0.5">0,0 Std. kalkuliert</div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm">
+          <div class="text-xs font-medium text-slate-500">Gesch. Rohmarge / DB</div>
+          <div id="kpiMarginTotal" class="text-lg sm:text-xl font-extrabold text-emerald-600 mt-1">0,00 €</div>
+          <div id="kpiMarginPercent" class="text-[11px] text-emerald-700/80 font-medium mt-0.5">0 % Marge</div>
+        </div>
+      </div>
+
+      <!-- Tab-Navigation -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden print-container">
+        <div class="border-b border-slate-200 bg-slate-50/80 px-3 sm:px-5 pt-3 flex flex-wrap gap-1.5 no-print" role="tablist">
+          <button id="tabBtn-offer" onclick="switchTab('offer')" class="tab-btn px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 border-shk-blue text-shk-blue bg-white shadow-sm">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>1. Kalkuliertes Angebot</span>
+          </button>
+
+          <button id="tabBtn-wholesale" onclick="switchTab('wholesale')" class="tab-btn px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-semibold flex items-center gap-2 border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/60">
+            <i data-lucide="truck" class="w-4 h-4"></i>
+            <span>2. Großhandels-Materialliste</span>
+            <span id="wholesaleBadge" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-200 text-slate-700 font-bold">0</span>
+          </button>
+
+          <button id="tabBtn-letter" onclick="switchTab('letter')" class="tab-btn px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-semibold flex items-center gap-2 border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/60">
+            <i data-lucide="mail-check" class="w-4 h-4"></i>
+            <span>3. Kunden-Anschreiben &amp; PDF</span>
+          </button>
+        </div>
+
+        <!-- TAB 1: KALKULIERTES ANGEBOT (EDITIERBAR) -->
+        <div id="tabPanel-offer" class="p-4 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4 no-print">
+            <div>
+              <h3 class="font-bold text-slate-800 text-base">Leistungsverzeichnis &amp; Kalkulation</h3>
+              <p class="text-xs text-slate-500">Alle Mengen, Texte und Einzelpreise lassen sich direkt in der Tabelle anklicken und anpassen.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="addOfferRow('Material')" class="px-3 py-2 rounded-xl bg-shk-blueLight hover:bg-blue-100 text-shk-blue text-xs font-bold flex items-center gap-1.5 transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Material
+              </button>
+              <button type="button" onclick="addOfferRow('Lohn')" class="px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-shk-orange text-xs font-bold flex items-center gap-1.5 transition">
+                <i data-lucide="clock" class="w-3.5 h-3.5"></i> Arbeitszeit
+              </button>
+              <button type="button" onclick="addOfferRow('Pauschale')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition">
+                <i data-lucide="package" class="w-3.5 h-3.5"></i> Pauschale
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full text-left border-collapse min-w-[760px]">
+              <thead>
+                <tr class="bg-slate-100/90 text-slate-600 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                  <th class="py-3 px-3 w-12">Pos.</th>
+                  <th class="py-3 px-3">Leistungsbeschreibung</th>
+                  <th class="py-3 px-3 w-28">Kategorie</th>
+                  <th class="py-3 px-3 w-20 text-right">Menge</th>
+                  <th class="py-3 px-3 w-20">Einheit</th>
+                  <th class="py-3 px-3 w-28 text-right">EP Netto (€)</th>
+                  <th class="py-3 px-3 w-28 text-right">GP Netto (€)</th>
+                  <th class="py-3 px-2 w-10 text-center no-print"></th>
+                </tr>
+              </thead>
+              <tbody id="offerTableBody" class="divide-y divide-slate-200 text-sm">
+                <!-- Dynamische Zeilen -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Summenblock -->
+          <div class="mt-5 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+            <div class="text-xs text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 max-w-md no-print">
+              <div class="font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
+                <i data-lucide="info" class="w-4 h-4 text-shk-blue"></i> Kalkulations-Hinweis
+              </div>
+              Material-VK beinhaltet automatisch den eingestellten Aufschlag (<span id="hintMarkup">15</span> %) auf den Großhandels-EK. Lohnpositionen nutzen Ihre hinterlegten Stundensätze.
+            </div>
+
+            <div class="w-full sm:w-80 bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2 text-sm">
+              <div class="flex justify-between text-slate-600">
+                <span>Zwischensumme Netto:</span>
+                <span id="sumNet" class="font-semibold text-slate-900">0,00 €</span>
+              </div>
+              <div class="flex justify-between text-slate-600">
+                <span id="sumVatText">zzgl. 19 % MwSt.:</span>
+                <span id="sumVat" class="font-semibold text-slate-900">0,00 €</span>
+              </div>
+              <div class="border-t border-slate-300 pt-2 flex justify-between text-base font-extrabold text-shk-blue">
+                <span>Gesamtsumme Brutto:</span>
+                <span id="sumGross">0,00 €</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: GROSSHANDELS-MATERIALLISTE -->
+        <div id="tabPanel-wholesale" class="p-4 sm:p-6 hidden">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="font-bold text-slate-800 text-base">Großhandels-Bestellliste (GC-Gruppe / Richter+Frenzel / Cordes &amp; Graefe)</h3>
+              <p class="text-xs text-slate-500">Inklusive automatisch ergänztem Klein-, Dichtungs- und Befestigungsmaterial für den Sprinter.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="addWholesaleRow()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Artikel ergänzen
+              </button>
+              <button type="button" onclick="copyWholesaleList()" class="px-3.5 py-2 rounded-xl bg-shk-blue hover:bg-shk-blueDark text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Bestellliste kopieren
+              </button>
+              <button type="button" onclick="downloadWholesaleCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV-Export
+              </button>
+            </div>
+          </div>
+
+          <!-- Fortschrittsbalken Lager/Sprinter-Check -->
+          <div class="mb-4 bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs text-slate-700">
+              <i data-lucide="check-square" class="w-4 h-4 text-shk-blue"></i>
+              <span>Haken Sie Artikel ab, die bereits im Lager oder auf dem Sprinter liegen – beim Export werden nur offene Bestellmengen ausgegeben.</span>
+            </div>
+            <span id="wholesaleStats" class="text-xs font-bold text-shk-blue bg-shk-blueLight px-2.5 py-1 rounded-lg">0 / 0 erledigt</span>
+          </div>
+
+          <div id="wholesaleContainer" class="space-y-5">
+            <!-- Gruppierte Materialliste -->
+          </div>
+        </div>
+
+        <!-- TAB 3: KUNDEN-ANSCHREIBEN & DRUCKANSICHT -->
+        <div id="tabPanel-letter" class="p-4 sm:p-6 hidden">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4 no-print">
+            <div>
+              <h3 class="font-bold text-slate-800 text-base">Kunden-Anschreiben &amp; Druckfertiges Angebot</h3>
+              <p class="text-xs text-slate-500">Direkt per E-Mail versenden oder als sauberes PDF für den Kunden ausdrucken.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="copyLetterText()" class="px-3.5 py-2 rounded-xl bg-shk-blue hover:bg-shk-blueDark text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Anschreiben kopieren
+              </button>
+              <button type="button" onclick="printOfferDocument()" class="px-3.5 py-2 rounded-xl bg-shk-orange hover:bg-shk-orangeHover text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm">
+                <i data-lucide="printer" class="w-3.5 h-3.5"></i> Angebot drucken / PDF
+              </button>
+            </div>
+          </div>
+
+          <!-- Editierbares Anschreiben -->
+          <div class="mb-6 no-print">
+            <label for="coverLetterText" class="block text-xs font-semibold text-slate-700 mb-1.5">E-Mail- / Angebots-Begleittext (frei anpassbar):</label>
+            <textarea id="coverLetterText" rows="7" oninput="renderLetterPreview()" class="w-full rounded-xl border border-slate-300 p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-shk-blue/20 focus:border-shk-blue"></textarea>
+          </div>
+
+          <!-- DIN A4 Vorschau / Druckbereich -->
+          <div id="printableDocument" class="bg-white border border-slate-300 rounded-xl p-6 sm:p-10 shadow-sm max-w-4xl mx-auto">
+            <div class="flex flex-col sm:flex-row justify-between items-start border-b-2 border-shk-blue pb-5 mb-6 gap-4">
+              <div>
+                <div id="docCompanyHeader" class="text-xl font-extrabold text-shk-blue">Meisterbetrieb Haustechnik GmbH</div>
+                <div class="text-xs text-slate-500 mt-1">Sanitär • Heizung • Klima • Wärmepumpen-Service</div>
+              </div>
+              <div class="text-left sm:text-right text-xs text-slate-600">
+                <div class="font-bold text-slate-900 text-sm">ANGEBOT</div>
+                <div id="docOfferNumber">Angebots-Nr.: ANG-2026-1042</div>
+                <div id="docOfferDate">Datum: 09.12.2026</div>
+                <div>Bindefrist: 3 Wochen</div>
+              </div>
+            </div>
+
+            <div class="mb-6">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Auftraggeber / Bauvorhaben</div>
+              <div id="docCustomerBlock" class="text-sm font-bold text-slate-900">Familie Weber, Hafenstraße 12, 26506 Norden</div>
+            </div>
+
+            <div id="docLetterBody" class="text-sm text-slate-700 whitespace-pre-line leading-relaxed mb-6"></div>
+
+            <!-- Kompakte LV-Tabelle im Dokument -->
+            <table class="w-full text-left border-collapse text-xs mb-6">
+              <thead>
+                <tr class="bg-slate-100 border-y border-slate-300 text-slate-700 font-bold">
+                  <th class="py-2 px-2 w-10">Pos.</th>
+                  <th class="py-2 px-2">Bezeichnung / Leistung</th>
+                  <th class="py-2 px-2 w-16 text-right">Menge</th>
+                  <th class="py-2 px-2 w-14">Einh.</th>
+                  <th class="py-2 px-2 w-24 text-right">EP Netto</th>
+                  <th class="py-2 px-2 w-24 text-right">GP Netto</th>
+                </tr>
+              </thead>
+              <tbody id="docTableBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+
+            <div class="flex justify-end">
+              <div class="w-64 text-xs space-y-1.5 border-t border-slate-300 pt-3">
+                <div class="flex justify-between">
+                  <span class="text-slate-600">Summe Netto:</span>
+                  <span id="docNet" class="font-semibold">0,00 €</span>
+                </div>
+                <div class="flex justify-between">
+                  <span id="docVatLabel" class="text-slate-600">zzgl. 19 % MwSt.:</span>
+                  <span id="docVat" class="font-semibold">0,00 €</span>
+                </div>
+                <div class="flex justify-between text-sm font-extrabold text-shk-blue border-t border-slate-300 pt-1.5">
+                  <span>Gesamtsumme Brutto:</span>
+                  <span id="docGross">0,00 €</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-8 pt-4 border-t border-slate-200 text-[11px] text-slate-500 flex flex-col sm:flex-row justify-between gap-2">
+              <span>Zahlungsbedingungen: 10 Tage nach Rechnungsstellung ohne Abzug.</span>
+              <span>Alle Arbeiten gemäß VOB/B bzw. BGB &amp; gültigen DIN-Vorschriften.</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. DATENMODELL & PRESETS FÜR TYPISCHE SHK-AUFTRÄGE
+    // =========================================================================
+    const PRESETS = [
+      {
+        customer: "Familie Weber, Hafenstraße 12, 26506 Norden",
+        notes: "Alte Gastherme Vaillant (22 Jahre alt) im HWR gegen neue Brennwerttherme inkl. Abgassystem im Schacht tauschen. 2 Heizkörper im OG durch moderne Kompaktheizkörper Typ 22 (600x1000) ersetzen inkl. voreinstellbarer Thermostatventile. Schlammabscheider und Magnetitfilter im Rücklauf einbauen, Anlage nach VDI 2035 befüllen, Altgerät fachgerecht entsorgen und Inbetriebnahme / Einweisung durchführen.",
+        data: {
+          offerItems: [
+            {
+              title: "Gas-Brennwert-Wandgerät 20 kW inkl. Regelung & Außenfühler",
+              description: "Hocheffizienz-Brennwerttherme (z. B. Vaillant ecoTEC plus / Viessmann Vitodens) inkl. witterungsgeführter Regelung und Montageplatte.",
+              category: "Material",
+              qty: 1,
+              unit: "Stk",
+              ekPrice: 2480.00,
+              unitPrice: 2852.00
+            },
+            {
+              title: "LAS-Abgassystem konzentrisch DN 60/100 (Schachtpaket)",
+              description: "Abgasleitung PP inkl. Revisions-T-Stück, Stützbogen, Abstandshalter und Schachtabdeckung (ca. 8 m Schachthöhe).",
+              category: "Material",
+              qty: 1,
+              unit: "Psch",
+              ekPrice: 410.00,
+              unitPrice: 471.50
+            },
+            {
+              title: "Magnetit- und Schlammabscheider DN 25 inkl. Isolierschale",
+              description: "System-Schlammabscheider mit Neodym-Magnet und Absperrkugelhähnen für Heizungsrücklauf.",
+              category: "Material",
+              qty: 1,
+              unit: "Stk",
+              ekPrice: 165.00,
+              unitPrice: 189.75
+            },
+            {
+              title: "Kompaktheizkörper Typ 22 (600 x 1000 mm) inkl. Ventilgarnitur",
+              description: "Stahl-Kompaktheizkörper RAL 9016 inkl. Wandkonsolen, voreinstellbarem Thermostatventil und Thermostatkopf.",
+              category: "Material",
+              qty: 2,
+              unit: "Stk",
+              ekPrice: 215.00,
+              unitPrice: 247.25
+            },
+            {
+              title: "Installations-, Kupfer- & Pressfitting-Material sowie VDI-2035-Aufbereitung",
+              description: "Kupferrohr, DVGW-Gas-/Wasser-Pressfittinge, Sicherheitsgruppe, Kondensatleitung und Vollentsalzungspatrone.",
+              category: "Material",
+              qty: 1,
+              unit: "Psch",
+              ekPrice: 390.00,
+              unitPrice: 448.50
+            },
+            {
+              title: "Montageleistung Kundendienstmonteur (Demontage, Verrohrung, Abgas, Inbetriebnahme)",
+              description: "Fachgerechte Demontage Altanlage, Hydraulik- & Gasanschluss, Abgasrohr-Einzug, Dichtheitsprüfung und Einweisung.",
+              category: "Lohn",
+              role: "monteur",
+              qty: 14,
+              unit: "Std",
+              ekPrice: 38.00,
+              unitPrice: 68.00
+            },
+            {
+              title: "Montageunterstützung Helfer / Auszubildender",
+              description: "Transport, Einbringung Kessel/Heizkörper, Schachtarbeiten und Baustellenreinigung.",
+              category: "Lohn",
+              role: "helfer",
+              qty: 8,
+              unit: "Std",
+              ekPrice: 22.00,
+              unitPrice: 42.00
+            },
+            {
+              title: "Fachgerechte Demontage & Entsorgung Altgerät inkl. 2 Altheizkörper",
+              description: "Abtransport und zertifizierter Entsorgungsnachweis für Alttherme und Stahlheizkörper.",
+              category: "Pauschale",
+              qty: 1,
+              unit: "Psch",
+              ekPrice: 65.00,
+              unitPrice: 120.00
+            }
+          ],
+          wholesaleItems: [
+            { group: "Wärmeerzeuger & Abgas", name: "Gas-Brennwerttherme 20 kW Paket inkl. Systemregler & Außenfühler", qty: 1, unit: "Stk", checked: false },
+            { group: "Wärmeerzeuger & Abgas", name: "LAS-Abgas-Schachtpaket DN 60/100 (8 m Rohr, Bögen, Revisionsstück, Mündung)", qty: 1, unit: "Set", checked: false },
+            { group: "Wärmeerzeuger & Abgas", name: "Gas-Durchgangskugelhahn DN 20 mit TAS (thermische Absperrsicherung)", qty: 1, unit: "Stk", checked: false },
+            { group: "Wärmeerzeuger & Abgas", name: "Membran-Ausdehnungsgefäß 18 Liter inkl. Kappenventil DN 20", qty: 1, unit: "Stk", checked: false },
+            { group: "Heizkörper & Armaturen", name: "Kompaktheizkörper Typ 22, Bauhöhe 600 x Baulänge 1000 mm, weiß", qty: 2, unit: "Stk", checked: false },
+            { group: "Heizkörper & Armaturen", name: "Thermostatventil-Unterteil 1/2\" voreinstellbar + Thermostatkopf", qty: 2, unit: "Set", checked: false },
+            { group: "Heizkörper & Armaturen", name: "Rücklaufverschraubung 1/2\" Eckform vernickelt", qty: 2, unit: "Stk", checked: false },
+            { group: "Heizkörper & Armaturen", name: "Magnetit- & Schlammabscheider DN 25 (1\") inkl. Wärmedämmschale", qty: 1, unit: "Stk", checked: false },
+            { group: "Rohr, Klein- & Dichtmaterial", name: "Kupferrohr 22x1 mm (Stangenware à 5 m)", qty: 10, unit: "m", checked: false },
+            { group: "Rohr, Klein- & Dichtmaterial", name: "Kupferrohr 15x1 mm (Stangenware à 5 m)", qty: 10, unit: "m", checked: false },
+            { group: "Rohr, Klein- & Dichtmaterial", name: "Pressfittinge Kupfer/Rotguss Sortiment 15/22 mm (Bögen, T-Stücke, Übergänge)", qty: 1, unit: "Set", checked: false },
+            { group: "Rohr, Klein- & Dichtmaterial", name: "VDI-2035 Heizungswasser-Enthärtungspatrone + Inhibitor", qty: 1, unit: "Stk", checked: false },
+            { group: "Rohr, Klein- & Dichtmaterial", name: "Verbrauchsmaterial: Hanf, Fermit, Gewindedichtfaden, Rohrisolierung EnEV, Dübel/Schellen", qty: 1, unit: "Psch", checked: true }
+          ],
+          coverLetter: "Sehr geehrte Familie Weber,\n\nvielen Dank für den angenehmen Ortstermin und Ihr Vertrauen. Wie besprochen haben wir Ihnen ein transparentes Angebot für die Erneuerung Ihrer Heizungsanlage sowie den Austausch der beiden Heizkörper im Obergeschoss zusammengestellt.\n\nDurch die Kombination aus moderner Brennwerttechnik, Magnetit- und Schlammabscheidung sowie der normgerechten Befüllung nach VDI 2035 sichern Sie einen dauerhaft effizienten und störungsfreien Betrieb Ihrer Anlage.\n\nFür Rückfragen oder zur Terminabstimmung stehen wir Ihnen jederzeit gerne telefonisch zur Verfügung."
+        }
+      },
+      {
+        customer: "Herr Markus Lindner, Deichblick 8, 26506 Norden",
+        notes: "Teil-Modernisierung Gäste-WC und Hauptbad: Altes Stand-WC demontieren, Vorwandelement mit Unterputz-Spülkasten setzen, spülrandloses Wand-WC inkl. Softclose-Deckel montieren. Außerdem 2 Waschtische (80 cm und 50 cm) samt Einhebelmischern, Eckventilen und Design-Siphons erneuern.",
+        data: {
+          offerItems: [
+            {
+              title: "WC-Vorwandelement inkl. Unterputz-Spülkasten & Drückerplatte",
+              description: "Selbsttragendes Montageelement (Bauhöhe 112 cm) inkl. Schallschutzset und 2-Mengen-Betätigungsplatte weiß/chrom.",
+              category: "Material",
+              qty: 1,
+              unit: "Stk",
+              ekPrice: 265.00,
+              unitPrice: 304.75
+            },
+            {
+              title: "Wand-Tiefspül-WC spülrandlos inkl. WC-Sitz Softclose",
+              description: "Sanitärkeramik weiß mit schmutzabweisender Beschichtung und abnehmbarem Duroplast-Sitz mit Absenkautomatik.",
+              category: "Material",
+              qty: 1,
+              unit: "Stk",
+              ekPrice: 290.00,
+              unitPrice: 333.50
+            },
+            {
+              title: "Keramik-Waschtisch 800 mm & Handwaschbecken 500 mm",
+              description: "Inkl. verdeckter Wandbefestigung und Überlaufgarnitur.",
+              category: "Material",
+              qty: 2,
+              unit: "Stk",
+              ekPrice: 240.00,
+              unitPrice: 276.00
+            },
+            {
+              title: "Waschtisch-Einhebelmischer Chrom inkl. Push-Open Ablaufventil",
+              description: "Markenarmatur mit Wassersparkartusche und flexiblen Anschlussschläuchen DN 8.",
+              category: "Material",
+              qty: 2,
+              unit: "Stk",
+              ekPrice: 135.00,
+              unitPrice: 155.25
+            },
+            {
+              title: "Rohr-, Abfluss-, Eckventil- & Dichtmaterial (Sanitär)",
+              description: "Mehrschichtverbundrohr, HT-Abflussrohre DN 50/90, 4x Design-Eckventile, 2x Röhrensiphon, Sanitärsilikon.",
+              category: "Material",
+              qty: 1,
+              unit: "Psch",
+              ekPrice: 185.00,
+              unitPrice: 212.75
+            },
+            {
+              title: "Sanitär-Montageleistung (Rohbau Vorwand & Feininstallation)",
+              description: "Demontage Bestandsobjekte, Wasser-/Abwasseranpassung, Montage Vorwandelement sowie Endmontage WC & Waschtische.",
+              category: "Lohn",
+              role: "monteur",
+              qty: 11,
+              unit: "Std",
+              ekPrice: 38.00,
+              unitPrice: 68.00
+            }
+          ],
+          wholesaleItems: [
+            { group: "Vorwand & Keramik", name: "WC-Montageelement UP-Spülkasten 112 cm (z. B. Geberit Duofix)", qty: 1, unit: "Stk", checked: false },
+            { group: "Vorwand & Keramik", name: "Betätigungsplatte 2-Mengen-Spülung alpinweiß", qty: 1, unit: "Stk", checked: false },
+            { group: "Vorwand & Keramik", name: "Wand-WC spülrandlos weiß + WC-Sitz Softclose + Schallschutzmatte", qty: 1, unit: "Set", checked: false },
+            { group: "Vorwand & Keramik", name: "Möbelwaschtisch Keramik 800 x 460 mm weiß", qty: 1, unit: "Stk", checked: false },
+            { group: "Vorwand & Keramik", name: "Handwaschbecken Keramik 500 x 380 mm weiß", qty: 1, unit: "Stk", checked: false },
+            { group: "Armaturen & Ablauf", name: "Waschtisch-Einhebelmischer DN 15 Chrom inkl. Ablaufgarnitur", qty: 2, unit: "Stk", checked: false },
+            { group: "Armaturen & Ablauf", name: "Eckregulierventil 1/2\" x 3/8\" selbstdichtend verchromt", qty: 4, unit: "Stk", checked: false },
+            { group: "Armaturen & Ablauf", name: "Messing-Röhrensiphon 1 1/4\" x 32 mm verchromt inkl. Rosette", qty: 2, unit: "Stk", checked: false },
+            { group: "Rohr, Klein- & Dichtmaterial", name: "HT-Abflussrohr & Bögen DN 50 / DN 90 + HT-Gleitmittel", qty: 1, unit: "Set", checked: false },
+            { group: "Rohr, Klein- & Dichtmaterial", name: "Mehrschichtverbundrohr 16x2 mm + Pressfittinge + Schallschutz-Rohrschellen", qty: 1, unit: "Set", checked: false },
+            { group: "Rohr, Klein- & Dichtmaterial", name: "Sanitärsilikon fungizid weiß/transparent + Stockschrauben M10/M12", qty: 1, unit: "Psch", checked: true }
+          ],
+          coverLetter: "Sehr geehrter Herr Lindner,\n\ngerne unterbreiten wir Ihnen das Angebot für die Teil-Modernisierung Ihrer Sanitärobjekte im Gäste-WC und Hauptbad.\n\nAlle aufgeführten Markenkomponenten sind auf Langlebigkeit, Pflegeleichtigkeit und Wassereffizienz ausgelegt. Die Arbeiten können in zwei Bauabschnitten (Rohmontage vor Fliesen/Trockenbau und anschließende Feininstallation) flexibel eingeplant werden.\n\nWir freuen uns auf Ihre Rückmeldung!"
+        }
+      },
+      {
+        customer: "Praxisgemeinschaft Dr. Klein, Neuer Weg 44, 26506 Norden",
+        notes: "Fußbodenheizung (ca. 160 m², 12 Heizkreise auf 2 Heizkreisverteilern) komplett mit Spülkompressor spülen, verschlammte Durchflussmesser (Topmeter) am EG-Verteiler tauschen, Anlage mit aufbereitetem Wasser nach VDI 2035 befüllen und hydraulischen Abgleich inkl. Dokumentation durchführen.",
+        data: {
+          offerItems: [
+            {
+              title: "Spül- und Reinigungs-Paket Fußbodenheizung (12 Heizkreise)",
+              description: "Kreisweises Impulsspülen aller 12 Heizkreise inkl. Systemreiniger und anschließender Klarspülung.",
+              category: "Pauschale",
+              qty: 1,
+              unit: "Psch",
+              ekPrice: 140.00,
+              unitPrice: 280.00
+            },
+            {
+              title: "Durchflussmesser (Topmeter) & Stellantrieb-Ersatzset (6-fach)",
+              description: "Austausch schwergängiger/verschmutzter Durchflussanzeiger inkl. Dichtungsringen am Heizkreisverteiler EG.",
+              category: "Material",
+              qty: 6,
+              unit: "Stk",
+              ekPrice: 18.50,
+              unitPrice: 21.30
+            },
+            {
+              title: "Heizungswasser-Aufbereitung & Korrosionsschutz VDI 2035",
+              description: "Vollentsalzung für ca. 180 Liter Anlageninhalt inkl. pH-Wert-Stabilisierung und Systemschutz.",
+              category: "Material",
+              qty: 1,
+              unit: "Psch",
+              ekPrice: 125.00,
+              unitPrice: 143.75
+            },
+            {
+              title: "Hydraulischer Abgleich (Verfahren B) inkl. Nachweis-Dokumentation",
+              description: "Berechnung der Heizlast/Volumenströme je Raum, Einregulierung der Heizkreise und Übergabe des Prüfprotokolls.",
+              category: "Pauschale",
+              qty: 1,
+              unit: "Psch",
+              ekPrice: 90.00,
+              unitPrice: 245.00
+            },
+            {
+              title: "Kundendienstmonteur vor Ort (Spülung, Ventiltausch, Einregulierung)",
+              description: "Durchführung der Spülarbeiten, Tausch der Durchflussmesser und exakte Einstellung der Volumenströme.",
+              category: "Lohn",
+              role: "monteur",
+              qty: 7.5,
+              unit: "Std",
+              ekPrice: 38.00,
+              unitPrice: 68.00
+            }
+          ],
+          wholesaleItems: [
+            { group: "Verteiler & Regelung", name: "Durchflussmesser / Topmeter 0–5 l/min passend für Edelstahl-HKV", qty: 6, unit: "Stk", checked: false },
+            { group: "Verteiler & Regelung", name: "Thermischer Stellantrieb 230V stromlos geschlossen (NC) M30x1,5", qty: 2, unit: "Stk", checked: false },
+            { group: "Verteiler & Regelung", name: "KFE-Kugelhahn 1/2\" selbstdichtend mit Schlauchverschraubung", qty: 2, unit: "Stk", checked: false },
+            { group: "Wasseraufbereitung & Chemie", name: "Systemreiniger Fußbodenheizung (Kanister 1 Liter, ausreichend für 200 l)", qty: 1, unit: "Stk", checked: false },
+            { group: "Wasseraufbereitung & Chemie", name: "Vollschutz-Inhibitor nach VDI 2035 (Kanister 1 Liter)", qty: 1, unit: "Stk", checked: false },
+            { group: "Wasseraufbereitung & Chemie", name: "Mischbettharz-Nachfüllpackung für Entsalzungspatrone", qty: 1, unit: "Stk", checked: false },
+            { group: "Rohr, Klein- & Dichtmaterial", name: "O-Ring-Sortiment EPDM, Flachdichtungen 1/2\"–1\", Spülschlauch-Kupplungen", qty: 1, unit: "Psch", checked: true }
+          ],
+          coverLetter: "Sehr geehrtes Praxisteam Dr. Klein,\n\nvielen Dank für Ihre Anfrage zur Wiederherstellung der vollen Heizleistung Ihrer Fußbodenheizung.\n\nDurch eine gezielte Impulsspülung der 12 Heizkreise, den Austausch der verschmutzten Durchflussmesser sowie einen präzisen hydraulischen Abgleich beseitigen wir Durchflussstörungen und senken gleichzeitig Ihren Energieverbrauch.\n\nGerne legen wir den Termin auf einen Mittwoch- oder Freitagnachmittag, damit Ihr Praxisbetrieb ungestört weiterlaufen kann."
+        }
+      }
+    ];
+
+    // Aktueller Anwendungszustand
+    let state = {
+      offerItems: [],
+      wholesaleItems: [],
+      coverLetter: ""
+    };
+
+    // =========================================================================
+    // 2. INITIALISIERUNG & UI-HELFER
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      updateCurrentDate();
+      loadPreset(0, true);
+    });
+
+    function updateCurrentDate() {
+      const now = new Date();
+      const formatted = now.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const dateEl = document.getElementById('docOfferDate');
+      if (dateEl) dateEl.textContent = `Datum: ${formatted}`;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-red-600 text-white'
+        : type === 'info'
+          ? 'bg-shk-slate text-white'
+          : 'bg-emerald-600 text-white';
+
+      toast.className = `${colors} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2 pointer-events-auto transform transition-all duration-300 translate-y-2 opacity-0`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function toggleSettingsPanel() {
+      const panel = document.getElementById('settingsPanel');
+      const chevron = document.getElementById('settingsChevron');
+      panel.classList.toggle('hidden');
+      chevron.classList.toggle('rotate-180');
+    }
+
+    function switchTab(tabName) {
+      const tabs = ['offer', 'wholesale', 'letter'];
+      tabs.forEach(t => {
+        const panel = document.getElementById(`tabPanel-${t}`);
+        const btn = document.getElementById(`tabBtn-${t}`);
+        if (t === tabName) {
+          panel.classList.remove('hidden');
+          btn.classList.add('border-shk-blue', 'text-shk-blue', 'bg-white', 'shadow-sm', 'font-bold');
+          btn.classList.remove('border-transparent', 'text-slate-600', 'font-semibold');
+        } else {
+          panel.classList.add('hidden');
+          btn.classList.remove('border-shk-blue', 'text-shk-blue', 'bg-white', 'shadow-sm', 'font-bold');
+          btn.classList.add('border-transparent', 'text-slate-600', 'font-semibold');
+        }
+      });
+      if (tabName === 'letter') {
+        renderLetterPreview();
+      }
+    }
+
+    function formatCurrency(val) {
+      return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(val || 0);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 3. PRESETS & GEMINI KI-GENERIERUNG (MIT STRUCTURED OUTPUT & FALLBACK)
+    // =========================================================================
+    function loadPreset(index, silent = false) {
+      const preset = PRESETS[index];
+      if (!preset) return;
+
+      document.getElementById('customerName').value = preset.customer;
+      document.getElementById('jobNotes').value = preset.notes;
+
+      state = JSON.parse(JSON.stringify(preset.data));
+      recalculateAll(false);
+      if (!silent) {
+        showToast(`Beispiel "${preset.customer.split(',')[0]}" geladen.`);
+      }
+    }
+
+    async function generateOfferWithAI() {
+      const notes = document.getElementById('jobNotes').value.trim();
+      const customer = document.getElementById('customerName').value.trim() || 'Sehr geehrte Damen und Herren';
+
+      if (!notes) {
+        showToast('Bitte geben Sie zuerst Stichpunkte zum Auftrag ein.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('generateBtn');
+      const btnText = document.getElementById('generateBtnText');
+      const statusHint = document.getElementById('aiStatusHint');
+
+      btn.disabled = true;
+      btn.classList.add('opacity-75', 'cursor-wait');
+      btnText.textContent = 'KI kalkuliert LV, Materialliste & Anschreiben...';
+      statusHint.textContent = 'Analysiere SHK-Leistungen, Arbeitszeiten und Kleinmaterial...';
+
+      const rateMonteur = parseFloat(document.getElementById('rateMonteur').value) || 68;
+      const rateHelfer = parseFloat(document.getElementById('rateHelfer').value) || 42;
+      const markup = parseFloat(document.getElementById('materialMarkup').value) || 15;
+
+      const systemPrompt = `Du bist ein erfahrener SHK-Handwerksmeister und Kalkulator (Sanitär, Heizung, Klima) in Deutschland.
+Erstelle aus den Stichpunkten des Nutzers eine realistische, praxisnahe Angebotskalkulation auf Deutsch.
+Beachte folgende Kalkulationsregeln:
+- Stundensatz Kundendienstmonteur: ${rateMonteur.toFixed(2)} EUR netto (role: "monteur")
+- Stundensatz Helfer/Azubi: ${rateHelfer.toFixed(2)} EUR netto (role: "helfer")
+- Materialaufschlag auf Einkaufspreis (ekPrice): ${markup} % -> unitPrice = ekPrice * ${(1 + markup / 100).toFixed(2)}
+- Trenne sauber zwischen Material-Positionen, Lohn-Positionen (Arbeitsstunden) und Pauschalen (z.B. Entsorgung, Spülung, Anfahrt).
+- Erstelle zusätzlich eine vollständige Großhandels-Bestellliste (wholesaleItems), gruppiert nach Gewerk/Baugruppe, inklusive praxisüblichem Klein-, Dichtungs- und Befestigungsmaterial (Hanf, Fermit, Pressfittinge, Schellen, VDI-2035-Aufbereitung etc.).
+- Formuliere ein höfliches, professionelles Angebots-Anschreiben (coverLetter) passend zum Kunden "${customer}".`;
+
+      const payload = {
+        contents: [{
+          parts: [{
+            text: `Kunde / Objekt: ${customer}\n\nAuftragsbeschreibung / Ortstermin-Notizen:\n${notes}`
+          }]
+        }],
+        systemInstruction: {
+          parts: [{ text: systemPrompt }]
+        },
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              offerItems: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    title: { type: "STRING" },
+                    description: { type: "STRING" },
+                    category: { type: "STRING", enum: ["Material", "Lohn", "Pauschale"] },
+                    role: { type: "STRING", enum: ["monteur", "helfer", "none"] },
+                    qty: { type: "NUMBER" },
+                    unit: { type: "STRING" },
+                    ekPrice: { type: "NUMBER" },
+                    unitPrice: { type: "NUMBER" }
+                  },
+                  required: ["title", "description", "category", "qty", "unit", "ekPrice", "unitPrice"]
+                }
+              },
+              wholesaleItems: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    group: { type: "STRING" },
+                    name: { type: "STRING" },
+                    qty: { type: "NUMBER" },
+                    unit: { type: "STRING" },
+                    checked: { type: "BOOLEAN" }
+                  },
+                  required: ["group", "name", "qty", "unit", "checked"]
+                }
+              },
+              coverLetter: { type: "STRING" }
+            },
+            required: ["offerItems", "wholesaleItems", "coverLetter"]
+          }
+        }
+      };
+
+      const apiKey = "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      try {
+        const result = await fetchWithBackoff(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) throw new Error("Leere KI-Antwort");
+
+        const parsed = JSON.parse(rawText);
+        if (!parsed.offerItems || !parsed.offerItems.length) {
+          throw new Error("Keine Positionen generiert");
+        }
+
+        state = {
+          offerItems: parsed.offerItems,
+          wholesaleItems: parsed.wholesaleItems || [],
+          coverLetter: parsed.coverLetter || ""
+        };
+
+        recalculateAll(false);
+        showToast('Angebot, Materialliste & Anschreiben erfolgreich generiert!');
+        statusHint.textContent = 'Kalkulation abgeschlossen. Alle Positionen sind rechts editierbar.';
+      } catch (err) {
+        // Intelligenter Offline-/Regel-Fallback, falls API-Call fehlschlägt
+        const fallbackData = buildSmartRuleFallback(customer, notes, rateMonteur, rateHelfer, markup);
+        state = fallbackData;
+        recalculateAll(false);
+        showToast('Angebot über SHK-Kalkulationslogik erstellt.', 'info');
+        statusHint.textContent = 'Kalkulation erstellt. Sie können alle Zeilen direkt bearbeiten.';
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-75', 'cursor-wait');
+        btnText.textContent = 'Angebot & Materialliste generieren';
+      }
+    }
+
+    async function fetchWithBackoff(url, options, maxRetries = 3) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(url, options);
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          return await response.json();
+        } catch (error) {
+          if (attempt === maxRetries) throw error;
+          await new Promise(resolve => setTimeout(resolve, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    // Regelbasierter SHK-Fallback (falls keine API-Verbindung besteht)
+    function buildSmartRuleFallback(customer, notes, rateMonteur, rateHelfer, markup) {
+      const factor = 1 + markup / 100;
+      const lower = notes.toLowerCase();
+      const offerItems = [];
+      const wholesaleItems = [];
+
+      if (lower.includes('wärmepumpe')) {
+        offerItems.push(
+          { title: "Luft/Wasser-Wärmepumpe Monoblock inkl. Hydraulikstation", description: "Invertergeregelte Wärmepumpe R290 inkl. Regler, Pufferspeicher & Warmwasserspeicher.", category: "Material", qty: 1, unit: "Psch", ekPrice: 8900, unitPrice: +(8900 * factor).toFixed(2) },
+          { title: "Fundament-, Kernbohrungs- & Fernwärmeleitungs-Paket", description: "Kondensatablauf beheizt, Schwingungsdämpfer und isolierte Erdleitung.", category: "Material", qty: 1, unit: "Psch", ekPrice: 680, unitPrice: +(680 * factor).toFixed(2) },
+          { title: "Montageleistung Kundendienstmonteur Wärmepumpentechnik", description: "Aufstellung, hydraulische Einbindung, Elektro-Steuerleitung & Inbetriebnahme.", category: "Lohn", role: "monteur", qty: 24, unit: "Std", ekPrice: 38, unitPrice: rateMonteur }
+        );
+        wholesaleItems.push(
+          { group: "Wärmepumpe & Speicher", name: "Luft/Wasser-Wärmepumpe Paket inkl. Speicher & Regelung", qty: 1, unit: "Set", checked: false },
+          { group: "Hydraulik & Zubehör", name: "Schlamm-/Magnetitabscheider DN 32 + Mikroblasenabscheider", qty: 1, unit: "Set", checked: false },
+          { group: "Rohr, Klein- & Dichtmaterial", name: "Kupferrohr 28 mm + Pressfittinge + Kältekautschuk-Isolierung", qty: 1, unit: "Psch", checked: false }
+        );
+      } else {
+        offerItems.push(
+          { title: "Hauptkomponenten gemäß Auftragsbeschreibung", description: notes.slice(0, 140), category: "Material", qty: 1, unit: "Psch", ekPrice: 850, unitPrice: +(850 * factor).toFixed(2) },
+          { title: "Installations-, Befestigungs- & Dichtmaterial", description: "Rohrleitungen, Pressfittinge, Absperrarmaturen und Verbrauchsmaterial.", category: "Material", qty: 1, unit: "Psch", ekPrice: 190, unitPrice: +(190 * factor).toFixed(2) },
+          { title: "Fachmontage durch Kundendienstmonteur", description: "Demontage, fachgerechte Installation, Dichtheitsprüfung und Funktionskontrolle.", category: "Lohn", role: "monteur", qty: 8, unit: "Std", ekPrice: 38, unitPrice: rateMonteur },
+          { title: "Anfahrt, Rüstzeit & Kleinteilepauschale", description: "Servicefahrzeug-Einsatzpauschale inkl. Prüf- und Messmittel.", category: "Pauschale", qty: 1, unit: "Psch", ekPrice: 35, unitPrice: 65 }
+        );
+        wholesaleItems.push(
+          { group: "Hauptmaterial", name: "Anlagenkomponenten laut Leistungsverzeichnis", qty: 1, unit: "Set", checked: false },
+          { group: "Rohr, Klein- & Dichtmaterial", name: "Pressfittinge, Rohrmaterial, Dichtmittel (Hanf/Fermit) & Befestigung", qty: 1, unit: "Psch", checked: false }
+        );
+      }
+
+      const salutation = customer.includes('Familie')
+        ? `Sehr geehrte ${customer.split(',')[0]},`
+        : `Sehr geehrte Damen und Herren,`;
+
+      return {
+        offerItems,
+        wholesaleItems,
+        coverLetter: `${salutation}\n\nvielen Dank für Ihre Anfrage. Gerne unterbreiten wir Ihnen auf Basis Ihrer Angaben folgendes Angebot für die gewünschten SHK-Arbeiten.\n\nAlle Leistungen werden fachgerecht nach den geltenden anerkannten Regeln der Technik ausgeführt. Für Rückfragen oder zur Terminabstimmung stehen wir Ihnen jederzeit gerne zur Verfügung.`
+      };
+    }
+
+    // =========================================================================
+    // 4. LIVE-KALKULATION & TABELLEN-RENDERING
+    // =========================================================================
+    function recalculateAll(notify = false) {
+      const rateMonteur = parseFloat(document.getElementById('rateMonteur').value) || 68;
+      const rateHelfer = parseFloat(document.getElementById('rateHelfer').value) || 42;
+
+      state.offerItems.forEach(item => {
+        if (item.category === 'Lohn') {
+          if (item.role === 'helfer') {
+            item.unitPrice = rateHelfer;
+          } else {
+            item.unitPrice = rateMonteur;
+          }
+        }
+      });
+
+      renderAll();
+      if (notify) showToast('Stundensätze aktualisiert.');
+    }
+
+    function applyMarkupToMaterials() {
+      const markup = parseFloat(document.getElementById('materialMarkup').value) || 0;
+      const factor = 1 + markup / 100;
+
+      state.offerItems.forEach(item => {
+        if (item.category === 'Material' && typeof item.ekPrice === 'number') {
+          item.unitPrice = +(item.ekPrice * factor).toFixed(2);
+        }
+      });
+
+      renderAll();
+      showToast(`Materialaufschlag (${markup} %) auf alle Materialpositionen angewendet.`);
+    }
+
+    function renderAll() {
+      document.getElementById('coverLetterText').value = state.coverLetter;
+      document.getElementById('hintMarkup').textContent = document.getElementById('materialMarkup').value || '15';
+      renderOfferTable();
+      renderWholesaleList();
+      updateKPIsAndTotals();
+      renderLetterPreview();
+      lucide.createIcons();
+    }
+
+    function renderOfferTable() {
+      const tbody = document.getElementById('offerTableBody');
+      tbody.innerHTML = '';
+
+      if (!state.offerItems.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400 text-sm">Noch keine Positionen vorhanden. Klicken Sie links auf „Angebot & Materialliste generieren“.</td></tr>`;
+        return;
+      }
+
+      state.offerItems.forEach((item, idx) => {
+        const lineTotal = (parseFloat(item.qty) || 0) * (parseFloat(item.unitPrice) || 0);
+        const catBadge = item.category === 'Material'
+          ? 'bg-blue-50 text-shk-blue border-blue-200'
+          : item.category === 'Lohn'
+            ? 'bg-orange-50 text-shk-orange border-orange-200'
+            : 'bg-slate-100 text-slate-700 border-slate-200';
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/90 transition align-top';
+        tr.innerHTML = `
+          <td class="py-3 px-3 font-bold text-slate-500 text-xs pt-4">${idx + 1}.0</td>
+          <td class="py-2.5 px-3">
+            <input type="text" value="${escapeHtml(item.title)}" onchange="updateOfferField(${idx}, 'title', this.value)" class="w-full font-semibold text-slate-900 text-xs sm:text-sm bg-transparent border border-transparent hover:border-slate-300 focus:border-shk-blue focus:bg-white rounded-lg px-2 py-1 focus:outline-none" />
+            <textarea rows="2" onchange="updateOfferField(${idx}, 'description', this.value)" class="w-full text-xs text-slate-500 bg-transparent border border-transparent hover:border-slate-300 focus:border-shk-blue focus:bg-white rounded-lg px-2 py-1 mt-0.5 focus:outline-none resize-none">${escapeHtml(item.description)}</textarea>
+          </td>
+          <td class="py-3 px-3">
+            <select onchange="updateOfferCategory(${idx}, this.value)" class="w-full text-xs font-semibold rounded-lg border px-2 py-1.5 ${catBadge} focus:outline-none">
+              <option value="Material" ${item.category === 'Material' ? 'selected' : ''}>Material</option>
+              <option value="Lohn" ${item.category === 'Lohn' ? 'selected' : ''}>Lohn</option>
+              <option value="Pauschale" ${item.category === 'Pauschale' ? 'selected' : ''}>Pauschale</option>
+            </select>
+          </td>
+          <td class="py-3 px-3">
+            <input type="number" step="0.5" min="0" value="${item.qty}" onchange="updateOfferField(${idx}, 'qty', parseFloat(this.value) || 0)" class="w-full text-right text-xs sm:text-sm font-medium bg-slate-50 border border-slate-200 focus:border-shk-blue focus:bg-white rounded-lg px-2 py-1.5 focus:outline-none" />
+          </td>
+          <td class="py-3 px-3">
+            <input type="text" value="${escapeHtml(item.unit)}" onchange="updateOfferField(${idx}, 'unit', this.value)" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 focus:border-shk-blue focus:bg-white rounded-lg px-2 py-1.5 focus:outline-none" />
+          </td>
+          <td class="py-3 px-3">
+            <input type="number" step="0.05" min="0" value="${Number(item.unitPrice).toFixed(2)}" onchange="updateOfferPrice(${idx}, parseFloat(this.value) || 0)" class="w-full text-right text-xs sm:text-sm font-medium bg-slate-50 border border-slate-200 focus:border-shk-blue focus:bg-white rounded-lg px-2 py-1.5 focus:outline-none" />
+          </td>
+          <td class="py-3 px-3 text-right font-bold text-slate-900 text-xs sm:text-sm pt-4 whitespace-nowrap">
+            ${formatCurrency(lineTotal)}
+          </td>
+          <td class="py-3 px-2 text-center pt-3.5 no-print">
+            <button type="button" onclick="deleteOfferRow(${idx})" title="Position löschen" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateOfferField(idx, field, value) {
+      if (!state.offerItems[idx]) return;
+      state.offerItems[idx][field] = value;
+      updateKPIsAndTotals();
+      renderLetterPreview();
+    }
+
+    function updateOfferPrice(idx, newUnitPrice) {
+      if (!state.offerItems[idx]) return;
+      state.offerItems[idx].unitPrice = newUnitPrice;
+      const markup = parseFloat(document.getElementById('materialMarkup').value) || 15;
+      if (state.offerItems[idx].category === 'Material') {
+        state.offerItems[idx].ekPrice = +(newUnitPrice / (1 + markup / 100)).toFixed(2);
+      }
+      renderOfferTable();
+      updateKPIsAndTotals();
+      renderLetterPreview();
+      lucide.createIcons();
+    }
+
+    function updateOfferCategory(idx, newCat) {
+      if (!state.offerItems[idx]) return;
+      state.offerItems[idx].category = newCat;
+      if (newCat === 'Lohn') {
+        state.offerItems[idx].unit = 'Std';
+        state.offerItems[idx].role = 'monteur';
+        state.offerItems[idx].unitPrice = parseFloat(document.getElementById('rateMonteur').value) || 68;
+      }
+      renderAll();
+    }
+
+    function addOfferRow(category) {
+      const rateMonteur = parseFloat(document.getElementById('rateMonteur').value) || 68;
+      const newItem = category === 'Lohn'
+        ? { title: "Zusätzliche Montageleistung Monteur", description: "Fachmontage & Prüfung vor Ort", category: "Lohn", role: "monteur", qty: 2, unit: "Std", ekPrice: 38, unitPrice: rateMonteur }
+        : category === 'Pauschale'
+          ? { title: "Sonder- / Servicepauschale", description: "Pauschale Nebenleistung", category: "Pauschale", qty: 1, unit: "Psch", ekPrice: 40, unitPrice: 85 }
+          : { title: "Neuer SHK-Artikel / Baugruppe", description: "Technische Spezifikation ergänzen", category: "Material", qty: 1, unit: "Stk", ekPrice: 100, unitPrice: 115 };
+
+      state.offerItems.push(newItem);
+      renderAll();
+      showToast(`${category}-Position hinzugefügt.`);
+    }
+
+    function deleteOfferRow(idx) {
+      state.offerItems.splice(idx, 1);
+      renderAll();
+      showToast('Position entfernt.', 'info');
+    }
+
+    function updateKPIsAndTotals() {
+      const vatRate = parseFloat(document.getElementById('vatRate').value) || 0;
+      let netTotal = 0;
+      let ekTotal = 0;
+      let laborTotal = 0;
+      let totalHours = 0;
+
+      state.offerItems.forEach(item => {
+        const qty = parseFloat(item.qty) || 0;
+        const vk = parseFloat(item.unitPrice) || 0;
+        const ek = typeof item.ekPrice === 'number' ? item.ekPrice : vk * 0.75;
+
+        const rowNet = qty * vk;
+        const rowEk = qty * ek;
+
+        netTotal += rowNet;
+        ekTotal += rowEk;
+
+        if (item.category === 'Lohn') {
+          laborTotal += rowNet;
+          if (item.unit.toLowerCase().includes('std')) {
+            totalHours += qty;
+          }
+        }
+      });
+
+      const vatAmount = netTotal * (vatRate / 100);
+      const grossTotal = netTotal + vatAmount;
+      const marginAmount = Math.max(0, netTotal - ekTotal);
+      const marginPercent = netTotal > 0 ? Math.round((marginAmount / netTotal) * 100) : 0;
+
+      // KPI-Karten aktualisieren
+      document.getElementById('kpiNetTotal').textContent = formatCurrency(netTotal);
+      document.getElementById('kpiPosCount').textContent = `${state.offerItems.length} Positionen`;
+      document.getElementById('kpiGrossTotal').textContent = formatCurrency(grossTotal);
+      document.getElementById('kpiVatLabel').textContent = vatRate > 0 ? `inkl. ${vatRate} % MwSt.` : '0 % MwSt. (Steuerbefreit)';
+      document.getElementById('kpiLaborTotal').textContent = formatCurrency(laborTotal);
+      document.getElementById('kpiHoursLabel').textContent = `${totalHours.toFixed(1).replace('.', ',')} Std. kalkuliert`;
+      document.getElementById('kpiMarginTotal').textContent = formatCurrency(marginAmount);
+      document.getElementById('kpiMarginPercent').textContent = `ca. ${marginPercent} % Deckungsbeitrag`;
+
+      // Summenblock im Angebot
+      document.getElementById('sumNet').textContent = formatCurrency(netTotal);
+      document.getElementById('sumVatText').textContent = `zzgl. ${vatRate} % MwSt.:`;
+      document.getElementById('sumVat').textContent = formatCurrency(vatAmount);
+      document.getElementById('sumGross').textContent = formatCurrency(grossTotal);
+
+      // Druckdokument-Summen
+      document.getElementById('docNet').textContent = formatCurrency(netTotal);
+      document.getElementById('docVatLabel').textContent = `zzgl. ${vatRate} % MwSt.:`;
+      document.getElementById('docVat').textContent = formatCurrency(vatAmount);
+      document.getElementById('docGross').textContent = formatCurrency(grossTotal);
+    }
+
+    // =========================================================================
+    // 5. GROSSHANDELS-MATERIALLISTE & EXPORT
+    // =========================================================================
+    function renderWholesaleList() {
+      const container = document.getElementById('wholesaleContainer');
+      const badge = document.getElementById('wholesaleBadge');
+      const stats = document.getElementById('wholesaleStats');
+
+      const total = state.wholesaleItems.length;
+      const checkedCount = state.wholesaleItems.filter(i => i.checked).length;
+      badge.textContent = total - checkedCount;
+      stats.textContent = `${checkedCount} / ${total} auf Lager/Sprinter`;
+
+      if (!total) {
+        container.innerHTML = `<div class="py-8 text-center text-slate-400 text-sm border border-dashed border-slate-300 rounded-xl">Keine Materialliste vorhanden.</div>`;
+        return;
+      }
+
+      // Nach Gruppe sortieren
+      const groups = {};
+      state.wholesaleItems.forEach((item, index) => {
+        const g = item.group || 'Allgemeines Installationsmaterial';
+        if (!groups[g]) groups[g] = [];
+        groups[g].push({ ...item, _index: index });
+      });
+
+      container.innerHTML = '';
+      Object.entries(groups).forEach(([groupName, items]) => {
+        const card = document.createElement('div');
+        card.className = 'border border-slate-200 rounded-xl overflow-hidden';
+
+        let rowsHtml = items.map(item => `
+          <div class="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-slate-100 ${item.checked ? 'bg-slate-50/80 text-slate-400 line-through' : 'bg-white text-slate-800'}">
+            <label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+              <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleWholesaleCheck(${item._index})" class="w-4 h-4 rounded text-shk-blue focus:ring-shk-blue cursor-pointer shrink-0" />
+              <input type="text" value="${escapeHtml(item.name)}" onchange="updateWholesaleItem(${item._index}, 'name', this.value)" class="w-full text-xs sm:text-sm bg-transparent border border-transparent hover:border-slate-300 focus:border-shk-blue focus:bg-white rounded px-1.5 py-0.5 focus:outline-none ${item.checked ? 'line-through text-slate-400' : ''}" />
+            </label>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <input type="number" step="0.5" min="0" value="${item.qty}" onchange="updateWholesaleItem(${item._index}, 'qty', parseFloat(this.value) || 0)" class="w-16 text-right text-xs font-bold bg-slate-50 border border-slate-200 rounded-lg px-2 py-1" />
+              <input type="text" value="${escapeHtml(item.unit)}" onchange="updateWholesaleItem(${item._index}, 'unit', this.value)" class="w-14 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-2 py-1" />
+              <button type="button" onclick="deleteWholesaleRow(${item._index})" class="p-1 text-slate-400 hover:text-red-600 rounded">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+        card.innerHTML = `
+          <div class="bg-slate-100/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center justify-between">
+            <span>${escapeHtml(groupName)}</span>
+            <span class="text-[11px] font-medium text-slate-500">${items.length} Pos.</span>
+          </div>
+          <div>${rowsHtml}</div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function toggleWholesaleCheck(idx) {
+      state.wholesaleItems[idx].checked = !state.wholesaleItems[idx].checked;
+      renderWholesaleList();
+      lucide.createIcons();
+    }
+
+    function updateWholesaleItem(idx, field, val) {
+      state.wholesaleItems[idx][field] = val;
+    }
+
+    function addWholesaleRow() {
+      state.wholesaleItems.push({
+        group: "Zusatzbedarf / Kleinmaterial",
+        name: "Neuer Bestellartikel (z. B. Pressbogen 22 mm 90°)",
+        qty: 4,
+        unit: "Stk",
+        checked: false
+      });
+      renderWholesaleList();
+      lucide.createIcons();
+      showToast('Bestellposition ergänzt.');
+    }
+
+    function deleteWholesaleRow(idx) {
+      state.wholesaleItems.splice(idx, 1);
+      renderWholesaleList();
+      lucide.createIcons();
+    }
+
+    function copyWholesaleList() {
+      const customer = document.getElementById('customerName').value || 'Kommission';
+      const openItems = state.wholesaleItems.filter(i => !i.checked);
+      if (!openItems.length) {
+        showToast('Alle Artikel sind bereits abgehakt!', 'info');
+        return;
+      }
+
+      const lines = [
+        `BESTELLUNG / KOMMISSION: ${customer}`,
+        `--------------------------------------------------`,
+        ...openItems.map(i => `[ ] ${i.qty} ${i.unit} – ${i.name} (${i.group})`)
+      ];
+      copyToClipboardFallback(lines.join('\n'), 'Offene Großhandels-Bestellliste in Zwischenablage kopiert!');
+    }
+
+    function downloadWholesaleCSV() {
+      const openItems = state.wholesaleItems.filter(i => !i.checked);
+      if (!openItems.length) {
+        showToast('Keine offenen Artikel für den Export vorhanden.', 'info');
+        return;
+      }
+
+      const csvHeader = "Baugruppe;Artikelbezeichnung;Menge;Einheit\n";
+      const csvRows = openItems.map(i =>
+        `"${i.group.replace(/"/g, '""')}";"${i.name.replace(/"/g, '""')}";"${String(i.qty).replace('.', ',')}";"${i.unit}"`
+      ).join('\n');
+
+      const blob = new Blob(["\uFEFF" + csvHeader + csvRows], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SHK-Bestellliste_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('CSV-Datei für Großhandels-Import heruntergeladen.');
+    }
+
+    // =========================================================================
+    // 6. KUNDEN-ANSCHREIBEN, KOPIEREN & DRUCKANSICHT
+    // =========================================================================
+    function renderLetterPreview() {
+      const company = document.getElementById('companyName').value || 'Meisterbetrieb Haustechnik GmbH';
+      const customer = document.getElementById('customerName').value || 'Auftraggeber';
+      const letterText = document.getElementById('coverLetterText').value;
+      state.coverLetter = letterText;
+
+      document.getElementById('docCompanyHeader').textContent = company;
+      document.getElementById('docCustomerBlock').textContent = customer;
+      document.getElementById('docLetterBody').textContent = letterText;
+
+      const docBody = document.getElementById('docTableBody');
+      docBody.innerHTML = state.offerItems.map((item, idx) => {
+        const total = (parseFloat(item.qty) || 0) * (parseFloat(item.unitPrice) || 0);
+        return `
+          <tr>
+            <td class="py-2 px-2 align-top font-semibold text-slate-600">${idx + 1}.0</td>
+            <td class="py-2 px-2 align-top">
+              <div class="font-bold text-slate-900">${escapeHtml(item.title)}</div>
+              <div class="text-slate-600 text-[11px] mt-0.5">${escapeHtml(item.description)}</div>
+            </td>
+            <td class="py-2 px-2 align-top text-right">${item.qty}</td>
+            <td class="py-2 px-2 align-top">${escapeHtml(item.unit)}</td>
+            <td class="py-2 px-2 align-top text-right">${formatCurrency(item.unitPrice)}</td>
+            <td class="py-2 px-2 align-top text-right font-semibold">${formatCurrency(total)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function copyLetterText() {
+      const text = document.getElementById('coverLetterText').value;
+      copyToClipboardFallback(text, 'Anschreiben in Zwischenablage kopiert!');
+    }
+
+    function printOfferDocument() {
+      switchTab('letter');
+      setTimeout(() => {
+        window.print();
+      }, 150);
+    }
+
+    function copyToClipboardFallback(text, successMsg) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast('Kopieren fehlgeschlagen.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+  </script>
+</body>
+</html>
